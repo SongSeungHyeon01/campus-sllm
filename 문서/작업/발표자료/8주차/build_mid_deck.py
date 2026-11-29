@@ -1,4 +1,4 @@
-"""중간현황보고서_8주차.md 내용으로 발표 자료(pptx)와 대본(md)을 만든다.
+"""진행보고서_2차.md 내용으로 발표 자료(pptx)와 대본(md)을 만든다.
 
 사용: python build_mid_deck.py
 슬라이드 함수와 대본(SCRIPT)을 한 파일에 둬서 노트와 대본 md가 같은 내용이 되게 한다.
@@ -312,7 +312,7 @@ def main():
 
     total = sum(x[2] for x in SLIDES)
     lines = ["# 물어봐 캠퍼스 중간 현황 발표 대본", "",
-             f"- 발표 자료: 중간현황_발표자료.pptx ({len(SLIDES)}장)", "- 기준: 중간현황보고서_8주차 (2026-11-03)",
+             f"- 발표 자료: 중간현황_발표자료.pptx ({len(SLIDES)}장)", "- 기준: 진행보고서_2차 (2026-11-03)",
              f"- 예상 시간: 약 {total // 60}분 {total % 60}초", "- 같은 내용이 슬라이드 발표자 노트에도 들어 있습니다.", "", "---", ""]
     for i, (_, name, sec, script) in enumerate(SLIDES, 1):
         lines += [f"## {i}. {name} (약 {sec}초)", "", script, ""]
