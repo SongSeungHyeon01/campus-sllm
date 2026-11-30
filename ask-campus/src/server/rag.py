@@ -305,6 +305,16 @@ def register_pending(question: str, category: str | None, campus: str | None, qv
 
 _DATE = re.compile(r"(20\d{2})\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})")
 _WHEN = ("언제", "날짜", "기간", "일정", "며칠", "몇 일", "마감", "까지", "시작", "아직", "지금도")
+_AMOUNT_UNTIL = re.compile(r"(학점|번|회|명|개|살|시간|점|원|%)\s*까지")
+
+
+def _asks_when(question: str) -> bool:
+    """날짜·기간을 묻는가. '몇 학점까지', '몇 번까지'의 '까지'는 양을 묻는 말이라 빼고 본다.
+
+    12/01 원인 분석: '학고 맞으면 수강신청 몇 학점까지 돼요?'를 날짜 질문으로 읽어
+    학사일정(수강신청 기간)이 근거 자리를 차지하고 학사경고 규정(검색 2위)이 빠졌다.
+    """
+    return any(w in _AMOUNT_UNTIL.sub("", question) for w in _WHEN)
 
 
 def _dates(text: str) -> list[str]:
@@ -360,7 +370,7 @@ def _rerank(question: str, hits: list[dict], now: datetime) -> list[dict]:
     if "대학원" not in question:
         hits = [h for h in hits if not h["meta"].get("title", "").startswith("대학원:")]
     hits = _newest_of_series(question, hits)
-    if not any(w in question for w in _WHEN):
+    if not _asks_when(question):
         return hits
     # 반년 넘게 지난 일정만 내린다. 올해 이미 지난 일정(하계 계절학기, 2학기 수강정정)을 묻는 질문도 있어서
     today, stale = now.strftime("%Y-%m-%d"), (now - timedelta(days=180)).strftime("%Y-%m-%d")
@@ -611,7 +621,7 @@ def _calendar_answer(question: str, hits: list[dict], now: datetime) -> tuple[st
     sLLM이 2위 일반 안내('학사일정에 명시된 기간')를 보고 '추후 공지'라고 답했다.
     질문의 핵심어가 일정 이름에 절반 이상 들어 있고, 다가오는 일정이거나 과거형으로 물은 경우만 쓴다.
     """
-    if not hits or not any(w in question for w in _WHEN) or _TWO_Q.search(question):
+    if not hits or not _asks_when(question) or _TWO_Q.search(question):
         return None
     m = _CAL.match(hits[0]["document"])
     if not m:
@@ -771,7 +781,7 @@ _EVENTS = [(("복학",), "복학"), (("재입학",), "재입학"), (("수강정�
 def _upcoming_event(question: str) -> list[dict]:
     """11/22: '다음 학기 등록금 언제 내요?', '3월에 복학하려는데 신청 언제?'에 학사일정이 근거에 없어 날짜를 못 알려 줬다."""
     compact = question.replace(" ", "")
-    if not any(w in question for w in _WHEN) and not any(w in compact for w in ("이의신청", "성적정정")):
+    if not _asks_when(question) and not any(w in compact for w in ("이의신청", "성적정정")):
         return []
     if any(w in compact for w in ("환불", "돌려", "반환", "분할", "였", "했어", "지난", "작년")):
         return []
@@ -802,6 +812,7 @@ def _upcoming_event(question: str) -> list[dict]:
 
 
 _JOSA = re.compile(r"(에서|에게|으로|까지|부터|이랑|하고|은|는|이|가|을|를|에|도|로|의|랑|과|와|요)$")
+_ENDING = re.compile(r"(은데|는데|인데|한데|싶어|싶은|해야|하면|해서|했는|하는|나요|까요|어요|아요|해요|돼요|되나|되요|ㄴ데|였는|었는)$|^싶")
 
 
 def _rare_word_hits(question: str, qvec: list[float], where: dict | None, hits: list[dict]) -> list[dict]:
@@ -811,7 +822,9 @@ def _rare_word_hits(question: str, qvec: list[float], where: dict | None, hits: 
     """
     top = " ".join(h["document"] for h in hits[:config.CONTEXT_K])
     for w in sorted({_JOSA.sub("", t) for t in re.findall(r"[가-힣A-Za-z]{3,}", question)}, key=len, reverse=True):
-        if len(w) < 3 or w in clarifier.FILLER or w in _CHAT_WORDS or w in top:
+        # 12/01: '조기졸업 하고 싶은데 …'의 '싶은데'를 드문 낱말로 보고 그 말이 든 '취업계 문의' Q&A를 근거로 넣었다.
+        # 말끝(…은데·…해야·…나요)은 무엇을 묻는지 나타내지 않으니 고르지 않는다
+        if len(w) < 3 or w in clarifier.FILLER or w in _CHAT_WORDS or w in top or _ENDING.search(w):
             continue
         with db.connect() as con:
             n = con.execute("SELECT count(*) FROM chunk WHERE instr(content, ?)", (w,)).fetchone()[0]
@@ -824,7 +837,9 @@ def _rare_word_hits(question: str, qvec: list[float], where: dict | None, hits: 
 
 
 def _rule_hits(question: str, qvec: list[float]) -> list[dict]:
-    compact = re.sub("졸업식|졸업앨범|졸업사진", "", question.replace(" ", ""))
+    # 12/01: '조기졸업 언제까지 신청?'에 '졸업' 규정 페이지(0.55)가 앞에 고정되어 신청 공고(검색 2위, 0.70)가 빠졌다.
+    # 조기졸업은 '부·복수전공' 페이지와 학기별 공고에 있다
+    compact = re.sub("졸업식|졸업앨범|졸업사진|조기졸업", "", question.replace(" ", ""))
     out = []
     for words, title in _RULE_PAGES:
         if any(w in compact for w in words):
@@ -909,11 +924,22 @@ def _ranked_hits(qvec: list[float], where: dict | None, question: str = "") -> l
     official = _with_club_summary([h for h in official if h not in student])
     qna = sorted(search({"category": "Q&A"}) + student, key=lambda h: h["score"], reverse=True)
     cal_top = any(h["meta"].get("title", "").startswith("학사일정:") for h in official[:2])
-    front = [] if cal_top and any(w in question for w in _WHEN) else _rule_hits(question, qvec)
+    front = [] if cal_top and _asks_when(question) else _rule_hits(question, qvec)
     front = (_upcoming_event(question) + front)[:config.CONTEXT_K - 1] or _rare_word_hits(question, qvec, where, official + qna)
     if front:
         ids = {h["id"] for h in front}
-        official = front + [h for h in official if h["id"] not in ids]
+        others = [h for h in official if h["id"] not in ids]
+        # 앞에 고정하는 근거(다가오는 학사일정, 규정 페이지)는 한 자리만 확실히 준다. 둘째 자리는 고정 근거와
+        # 검색 1위 중 점수가 높은 쪽. 12/01 원인 분석: '복학 신청 기간 놓쳤는데 제적되나요?'에 학사일정·학적변동이
+        # 두 자리를 다 차지해 검색 1위인 '어떤 경우 제적처리 될 수 있나요?' FAQ(0.74)가 빠졌다.
+        # 단, 질문 낱말로 고른 규정 페이지 두 개('복학'+'수강신청' → 학적변동·수강신청안내)는 둘 다 둔다.
+        # 같은 날 회귀 확인: '복학 신청 전에 수강신청 먼저 해도 돼요?'의 답('복학처리 후 수강신청')이 둘째 규정 페이지에 있었다
+        second = front[1:2]
+        event_first = front[0]["meta"].get("title", "").startswith("학사일정:")
+        if others and (not second or (event_first and others[0]["score"] > second[0]["score"])):
+            official = front[:1] + others[:1] + second + others[1:]
+        else:
+            official = front + others
     top = official[:config.CONTEXT_K - 1] + qna[:1]
     rest = official[config.CONTEXT_K - 1:] + qna[1:]
     return top + rest           # 앞에서부터 CONTEXT_K개가 sLLM에 넘어감
