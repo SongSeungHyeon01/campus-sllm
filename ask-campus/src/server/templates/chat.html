@@ -109,13 +109,18 @@
   .ans .li::before { content:""; position:absolute; left:2px; top:.62em; width:7px; height:7px; border-radius:50%; background:var(--primary); }
   .ans .gap { height:8px; }
   .ans .sub { font-weight:700; margin-top:8px; }
-  .src { display:block; background:var(--bg-lavender); border-radius:16px; padding:16px 20px; margin-top:16px; }
-  .src .top { display:flex; align-items:center; gap:10px; margin-bottom:6px; }
-  .tag { flex:none; background:var(--primary-soft); color:var(--primary); font-size:13px; font-weight:700;
-         border-radius:8px; padding:3px 9px; }
-  .src .t { font-weight:700; font-size:16px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .src .m { color:var(--text-muted); font-size:14px; overflow-wrap:anywhere; }
-  .src a { display:inline-block; margin-top:8px; color:var(--primary); font-weight:700; text-decoration:none; }
+  .ans a { color:var(--primary); font-weight:500; overflow-wrap:anywhere; }
+  /* 출처: 답보다 길어지지 않게 작게, 제목은 두 줄까지 (12/07: 학과 말머리 때문에 제목이 모두 'AI소프트웨어학과:…'로 잘림) */
+  .src { display:block; background:var(--bg-lavender); border-radius:14px; padding:12px 16px; margin-top:10px; }
+  .src .top { display:flex; align-items:flex-start; gap:8px; margin-bottom:4px; }
+  .tag { flex:none; background:var(--primary-soft); color:var(--primary); font-size:12px; font-weight:700;
+         border-radius:6px; padding:2px 7px; margin-top:1px; }
+  .src .t { font-weight:700; font-size:15px; line-height:1.45; overflow:hidden; display:-webkit-box;
+            -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere; }
+  .src .m { color:var(--text-muted); font-size:13px; overflow-wrap:anywhere; }
+  .src a { display:inline-block; margin-top:6px; color:var(--primary); font-weight:700; font-size:14px; text-decoration:none; }
+  .more-src { display:block; width:100%; margin-top:10px; border:1px dashed var(--line); border-radius:14px;
+              background:transparent; color:var(--primary); font-size:14px; font-weight:500; padding:10px; cursor:pointer; }
   .src a::after { content:""; display:inline-block; width:7px; height:7px; margin-left:8px; border:2px solid var(--primary);
                   border-left:0; border-bottom:0; transform:rotate(45deg); vertical-align:2px; }
   .fb-row { display:flex; justify-content:flex-end; margin-top:16px; }
@@ -302,9 +307,9 @@ function renderAnswer(box, text, opts = {}) {
   lines.forEach((ln, i) => {
     const d = document.createElement('div');
     if (!ln.trim()) d.className = 'gap';
-    else if (ln.startsWith('· ')) { d.className = 'li'; d.textContent = ln.slice(2); }
+    else if (ln.startsWith('· ')) { d.className = 'li'; linkify(d, ln.slice(2)); }
     else {
-      d.textContent = ln;
+      linkify(d, ln);
       if (i === 0) d.className = 'head';
       else if (opts.mutedRest) d.className = 'muted';
       // '1. 일반휴학'처럼 번호 붙은 짧은 줄 밑에 '· ' 항목이 이어지면 소제목으로
@@ -315,13 +320,35 @@ function renderAnswer(box, text, opts = {}) {
   box.appendChild(body);
 }
 
+// 답 속 주소를 누를 수 있게 한다. '[보기](https://…)'와 그냥 'https://…' 둘 다. http(s)만, 새 창으로
+function linkify(el, text) {
+  // '보기 https://…'(수집 때 글자만으로 뜻이 없는 링크에 주소를 붙인 것)는 '보기'에만 링크를 걸고 긴 주소는 숨긴다
+  const re = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|(?:(보기|바로\s*가기|링크|클릭|여기|이동|자세히\s*보기|신청하기|홈페이지|사이트)\s+)?(https?:\/\/[^\s<>"')\]]+)/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const a = document.createElement('a');
+    a.href = m[2] || m[4]; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = m[1] || m[3] || m[4];
+    el.appendChild(a);
+    last = re.lastIndex;
+  }
+  if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+}
+
 // 출처 카드: 종류 · 제목, 메뉴 위치 · 수집일, 원문 보기 (FR-004, FR-007, FR-022)
+// 12/07: 출처가 여러 개면 답보다 길어져 화면이 어지러웠다 → 첫 출처만 보이고 나머지는 '더 보기'로 펼친다
 function addSources(box, sources) {
-  for (const s of sources || []) {
+  const list = sources || [];
+  const rest = [];
+  list.forEach((s, i) => {
     const c = document.createElement('div'); c.className = 'src';
+    if (i > 0) { c.hidden = true; rest.push(c); }
     const top = document.createElement('div'); top.className = 'top';
     if (s.kind) { const t = document.createElement('span'); t.className = 'tag'; t.textContent = s.kind; top.appendChild(t); }
-    const t = document.createElement('span'); t.className = 't'; t.textContent = s.label || s.title; top.appendChild(t);
+    // 'AI소프트웨어학과: 관련링크'의 학과 이름은 아래 메뉴 위치에 이미 있어 제목에서는 뺀다
+    const title = (s.label || s.title || '').replace(/^[^:\[\]]{2,15}:\s*/, '');
+    const t = document.createElement('span'); t.className = 't'; t.textContent = title; top.appendChild(t);
     c.appendChild(top);
     const meta = [];
     // 메뉴 경로에 주소 조각('/u1/...do')이 섞인 자료가 있어 그 조각은 빼고 보여 준다
@@ -334,6 +361,18 @@ function addSources(box, sources) {
       c.appendChild(a);
     }
     box.appendChild(c);
+  });
+  if (rest.length) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'more-src';
+    b.textContent = `출처 ${rest.length}개 더 보기`;
+    b.addEventListener('click', () => {
+      const open = rest[0].hidden;
+      rest.forEach(c => { c.hidden = !open; });
+      b.textContent = open ? '출처 접기' : `출처 ${rest.length}개 더 보기`;
+      if (open) rest[rest.length - 1].after(b);     // 펼치면 버튼을 마지막 출처 아래로 옮겨 접기 쉽게
+      else rest[0].before(b);
+    });
+    rest[0].before(b);
   }
 }
 

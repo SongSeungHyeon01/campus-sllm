@@ -28,8 +28,19 @@ def page_title(html: str) -> str:
     return clean(title.get_text()).split("|")[0].strip() if title else ""
 
 
+# 글자만으로는 뜻이 없는 링크. 12/07: 'AI소프트웨어학과 홍보 브로슈어 : [보기]'의 주소를 버려서 답에 '[보기]'만 남았다
+_GENERIC_LINK = re.compile(r"^(보기|바로\s*가기|링크|클릭|여기|이동|자세히\s*보기|신청하기|홈페이지|사이트)$")
+
+
 def text_lines(tag: Tag) -> list[str]:
-    """Visible text of a tag, one cleaned line per block, consecutive duplicates removed."""
+    """Visible text of a tag, one cleaned line per block, consecutive duplicates removed.
+
+    '보기'·'바로가기'처럼 글자만으로는 뜻이 없는 링크는 주소를 함께 적는다 ('보기 https://…').
+    """
+    for a in tag.find_all("a", href=True):
+        href, text = a["href"].strip(), clean(a.get_text(" "))
+        if href.startswith(("http://", "https://")) and _GENERIC_LINK.match(text):
+            a.string = f"{text} {href}"
     lines = []
     for raw in tag.get_text("\n").split("\n"):
         line = clean(raw)

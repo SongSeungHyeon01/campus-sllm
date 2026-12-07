@@ -48,14 +48,17 @@ def _sources_from_chunks(hits: list[dict]) -> list[dict]:
     (예: '등록금 환불 2/3선' 질문에 1/2선·5/6선 일정까지 출처로 나오던 문제)"""
     best = hits[0]["score"] if hits else 0
     hits = [h for h in hits if h["score"] >= best - SOURCE_GAP]
+    # 12/07: 같은 공지의 본문·첨부 조각, 학과 게시판 재게시본이 각각 출처로 나와 화면에 같은 글이 세 번 보였다.
+    # 첨부 표시와 학과 말머리를 뺀 공지 이름(또는 같은 주소)이 같으면 하나로 묶고, 제목은 첨부 표시 없이 보여 준다
     seen, out = set(), []
     for h in hits:
         m = h["meta"]
-        key = (m.get("title"), m.get("source_url"))
-        if key in seen:
+        title = (m.get("title") or "").split(" (첨부")[0]
+        keys = {re.sub(r"^[^:]{2,12}:\s*", "", title), m.get("source_url") or title}
+        if keys & seen:
             continue
-        seen.add(key)
-        out.append({"title": m.get("title"), "kind": "공지", "source_url": m.get("source_url"),
+        seen |= keys
+        out.append({"title": title, "kind": "공지", "source_url": m.get("source_url"),
                     "menu_path": m.get("menu_path"), "collected_at": m.get("collected_at")})
     return out[:config.CONTEXT_K]
 
