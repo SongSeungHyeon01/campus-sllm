@@ -47,7 +47,7 @@
 | torch는 CUDA 12.8 빌드 | RTX 50 시리즈(Blackwell)는 cu128이 필요 |
 | 통학버스 시간은 코드가 계산 | 2B 모델이 '지금 이후 가장 가까운 시간'을 못 고름. `문서/보고서/개발문서/오류보고서/2026-10-12_bus-next-departure-wrong.md` |
 | FAQ·답변 대기 벡터는 SQLite | Chroma 첫 입력 직후 검색 오류. `문서/보고서/개발문서/오류보고서/2026-10-12_chroma-hnsw-nothing-on-disk.md` |
-| 근거 기준값 0.60 | 평가 질문셋 기준 답 있는 질문 72/80 살림, 없는 질문 17/20 걸러 냄. 조정하면 `scripts/eval_retrieval.py`로 다시 측정 |
+| 근거 기준값 0.55 (`config.MIN_SCORE`) | 11/18 108문항 시험에서 0.60 → 0.55: 답 있는 질문 정답 63→68/71, 자료에 없는 질문 거르기 19→18/20. 0.50 이하는 정답 1개 더 늘지만 오답·거르기 실패가 함께 늘어 안 씀. 기준값을 넘은 질문은 A.X가 "찾을 수 없습니다"로 한 번 더 거름. 조정하면 `scripts/eval_retrieval.py`와 `scripts/model_compare.py --eval`로 다시 측정 |
 
 ## 작업 방식
 
