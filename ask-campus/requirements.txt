@@ -1,7 +1,8 @@
 # 물어봐 캠퍼스 MVP 서버 (Python 3.12)
 # PyTorch는 RTX 50 시리즈(Blackwell)를 쓰려면 CUDA 12.8 빌드가 필요해 따로 설치한다:
-#   pip install torch --index-url https://download.pytorch.org/whl/cu128
+#   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
 # 그다음: pip install -r requirements.txt
+# 개발 PC와 모든 버전을 똑같이 맞추려면 이 파일 대신 requirements-lock.txt를 쓴다.
 
 # 수집
 requests==2.34.2
@@ -22,13 +23,16 @@ sentence-transformers==5.7.0
 accelerate==1.15.0
 bitsandbytes==0.50.2
 chromadb==1.5.9
-numpy
+numpy==2.5.4
+
+# 파인튜닝 (scripts/train_lora.py, 서버에 LoRA 어댑터를 붙일 때 ASK_LLM_ADAPTER)
+peft==0.21.3
 
 # 서버
 fastapi==0.143.0
 uvicorn[standard]==0.54.0
-jinja2
+jinja2==3.1.6
 python-multipart==0.0.32
 
 # 시험
-pytest
+pytest==9.1.1
