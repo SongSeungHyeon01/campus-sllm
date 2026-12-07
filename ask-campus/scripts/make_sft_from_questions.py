@@ -1,7 +1,8 @@
 """재학생 질문셋(eval/student_questions.json)으로 학습 데이터 후보를 만든다 (관리 웹 '학습 데이터'에서 사람이 승인).
 
-사용 (ask-campus 폴더에서, 서버를 켜고): .venv/Scripts/python scripts/make_sft_from_questions.py
-  → 화면에 요약, eval/results/sft_from_questions.json (질문별 결과)
+사용 (ask-campus 폴더에서, 서버를 켜고): .venv/Scripts/python scripts/make_sft_from_questions.py [질문 파일]
+  질문 파일 기본값 eval/student_questions.json (형식은 같고, 다른 파일도 받음)
+  → 화면에 요약, eval/results/sft_from_<질문 파일 이름>.json (질문별 결과)
 
 - 질문을 서버에 평가 표시(test)로 보낸다. 답변 대기에 올라가지 않는다.
 - 서버가 실제로 sLLM으로 답한 것(질문 기록의 by == "llm")만 후보로 넣는다. 되묻기·FAQ·코드 답·근거없음은 뺀다.
@@ -80,7 +81,8 @@ def checks(it: dict, draft: str, contexts: list[str]) -> list[str]:
 
 def main():
     db.init()
-    items = json.loads((ROOT / "eval" / "student_questions.json").read_text(encoding="utf-8"))
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "eval" / "student_questions.json"
+    items = json.loads(path.read_text(encoding="utf-8"))
     posts = load_posts()
     hold = reserve(posts)                       # 채점용 Q&A 글 번호 (내용은 보지 않고 제외에만 씀)
     hold_text = [c for u, p in posts.items() if no(u) in hold for c in p["chunks"]]
@@ -119,7 +121,7 @@ def main():
         if i % 20 == 0:
             print(f"{i}/{len(items)}", flush=True)
 
-    out = ROOT / "eval" / "results" / "sft_from_questions.json"
+    out = ROOT / "eval" / "results" / ("sft_from_questions.json" if path.stem == "student_questions" else f"sft_from_{path.stem}.json")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
 
