@@ -31,7 +31,10 @@ MAX_CHARS = 60_000             # 파일 하나에서 넣는 글자 수 (편람 �
 READABLE = (".pdf", ".hwp", ".hwpx", ".docx", ".pptx", ".xlsx", ".jpg", ".jpeg", ".png")
 
 # 이름 목록일 가능성이 큰 파일 이름
-_PRIVATE_NAME = re.compile(r"명단|합격자|당첨자|수상자|선발\s*결과|최종\s*선발|배정표|좌석|출석부|성적|대상자\s*(목록|현황)")
+_PRIVATE_NAME = re.compile(r"명단|합격자|당첨자|수상자|선발\s*결과|최종\s*선발|배정표|좌석|출석부|성적|대상자\s*(목록|현황)"
+                           r"|합격\.|초빙\s*결과")
+_PART_MOBILE = re.compile(r"01[016789]-?\d{3,4}\*-?\d{3,4}\*?")
+_PART_BIRTH = re.compile(r"(?:19|20)\d{2}\.\d{2}\.\d\*")
 # 학번: 우리 학교는 8자리('22026018'). 20YYMMDD 꼴 날짜는 학번으로 세지 않는다 (_is_date)
 _STUDENT_NO = re.compile(r"(?<![\d,.])\d{8}(?![\d,])")
 
@@ -236,6 +239,9 @@ def private_reason(name: str, text: str) -> str | None:
     # 학교가 일부만 가려서 올린 명단 ('홍X찬', '221XXX38')
     if len(re.findall(r"(?<![가-힣])[가-힣][X×*○◯][가-힣](?![가-힣])|\d{2,3}[X*]{2,4}\d{2,3}", text)) >= 3:
         return "가린 명단"
+    # 12/07: 끝자리만 가린 연락처·생년월일('010-525*-163*', '1958.07.1*')이 든 채용 결과·생활관 합격 명단이 들어갔다
+    if len(_PART_MOBILE.findall(text)) >= 3 or len(_PART_BIRTH.findall(text)) >= 3:
+        return "일부 가린 연락처·생년월일 여러 개"
     # 신청서 작성 예시('홍희망', 0으로 채운 번호)는 번호만 가리고 넣는다. 연락처가 줄줄이 있으면 명부로 본다
     if len(_MOBILE.findall(text)) + len(_RRN.findall(text)) >= 5:
         return "휴대폰·주민번호 여러 개"

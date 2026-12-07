@@ -78,3 +78,26 @@ def test_faq_not_used_when_asked_event_differs():
     assert _faq_conflicts("국가장학금 신청 기간 알려줘", "국가장학금 심사 중인데 언제 입금되나요?")
     assert not _faq_conflicts("국가장학금 심사중이라고 뜨는데 언제 입금돼요?", "국가장학금 심사 중인데 언제 입금되나요?")
     assert not _faq_conflicts("장학금 신청했는데 언제 입금돼요?", "국가장학금 심사 중인데 언제 입금되나요?")
+
+
+def test_dorm_questions():
+    from src.server.rag import _dorm_site, _normalize, _this_semester
+    assert _this_semester(datetime(2026, 12, 7)) == "2026학년도 2학기"
+    assert _this_semester(datetime(2027, 1, 10)) == "2026학년도 2학기"
+    assert _this_semester(datetime(2026, 4, 1)) == "2026학년도 1학기"
+    assert "생활관(기숙사)" in _normalize("기숙사 언제 입관해?")
+    assert _normalize("생활관 기숙사비 얼마") == "생활관 기숙사비 얼마"      # 이미 생활관이 있으면 그대로
+    assert _dorm_site("기숙사 주소 어디야") is None                          # 위치를 묻는 말
+    out = _dorm_site("기숙사 홈페이지 링크좀 알려줘봐")
+    if out is None:
+        pytest.skip("생활관 자료가 없음")
+    assert "https://housing.u1.ac.kr/" in out[0]
+
+
+def test_change_question_does_not_use_unrelated_faq():
+    from src.server.rag import _faq_conflicts, _grounded
+    assert _faq_conflicts("국가장학금 1차 신청한 사람이 2차 기간에 신청서 수정할 수 있어?", "국가장학금 1차를 놓치면 2차로 신청해도 되나요?")
+    assert not _faq_conflicts("수강정정 기간 지났는데 바꿀 수 있어?", "수강정정 기간이 지났는데 바꿀 수 있나요?")
+    # 금액은 숫자 전체가 근거에 있어야 한다 ('0원'이 '590,000원'에 걸리면 안 됨)
+    assert not _grounded("식대는 0원입니다.", ["명인관 590,000원 - 20,000원"])
+    assert _grounded("보증금은 20,000원입니다.", ["명인관 590,000원 - 20,000원"])
