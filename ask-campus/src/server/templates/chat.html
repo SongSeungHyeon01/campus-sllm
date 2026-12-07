@@ -267,6 +267,8 @@ function addMe(text) { addRow('me').textContent = text; }
 let department = null;
 // 학과를 되물은 뒤 버튼 대신 입력창에 학과 이름을 적으면, 그 말을 학과로 받고 원래 질문을 다시 보낸다
 let waitingDept = null;
+// 바로 앞 질문 ('AI 소프트웨어학과에서 찾아줘'처럼 이어서 물으면 서버가 앞 질문과 합쳐서 찾는다). 화면을 닫으면 잊는다
+let lastQ = null;
 
 // 05·06 되묻기 선택지. department는 학과를 기억하고 같은 질문을 다시, refine은 원래 질문에 고른 말을 붙여 다시 묻는다
 function addChoices(box, clarify, original, options) {
@@ -383,9 +385,10 @@ async function ask(text, shown) {
                  + '<div class="loading-sub">길게는 10초 넘게 걸릴 수 있어요.</div>';
   try {
     const r = await fetch('/api/v1/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question: text, campus: campusSel.value, department }) });
+      body: JSON.stringify({ question: text, campus: campusSel.value, department, previous: lastQ }) });
     const d = await r.json();
     if (!r.ok) { wait.textContent = (d.error && d.error.message) || '오류가 났어요.'; return; }
+    lastQ = d.question || text;
     if (d.clarify) {
       wait.textContent = '';
       const h = document.createElement('div'); h.className = 'ask-q'; h.textContent = d.answer; wait.appendChild(h);
@@ -425,7 +428,7 @@ $('f').addEventListener('submit', (e) => {
   waitingDept = null; ask(text);
 });
 // 캠퍼스가 바뀌면 저장하고, 학과도 다시 묻는다
-campusSel.addEventListener('change', () => { department = null; store.set('campus', campusSel.value); if ($('home')) renderSuggest(); });
+campusSel.addEventListener('change', () => { department = null; lastQ = null; store.set('campus', campusSel.value); if ($('home')) renderSuggest(); });
 </script>
 </body>
 </html>
