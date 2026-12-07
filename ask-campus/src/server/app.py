@@ -51,6 +51,27 @@ app = FastAPI(title="물어봐 캠퍼스 MVP", lifespan=lifespan)
 _reindex_lock = threading.Lock()
 
 
+def _local_with_token(request: Request) -> bool:
+    host = request.client.host if request.client else ""
+    expected = REINDEX_TOKEN_FILE.read_text(encoding="utf-8") if REINDEX_TOKEN_FILE.exists() else ""
+    return (host in ("127.0.0.1", "::1") and "cf-connecting-ip" not in request.headers and bool(expected)
+            and hmac.compare_digest(request.headers.get("x-reindex-token", ""), expected))
+
+
+class GenIn(BaseModel):
+    messages: list[dict]
+    max_new_tokens: int = Field(160, le=400)
+
+
+@app.post("/internal/generate", include_in_schema=False)
+def internal_generate(body: GenIn, request: Request):
+    """평가 질문 만들기용. 서버에 올라간 모델을 그대로 쓴다 (모델을 두 번 올리면 GPU 메모리가 모자람).
+    색인 재생성과 같은 조건(이 PC + 토큰)일 때만 받는다."""
+    if not _local_with_token(request):
+        return error(403, "FORBIDDEN", "허용되지 않은 요청입니다.")
+    return {"text": llm.generate(body.messages, body.max_new_tokens)}
+
+
 @app.post("/internal/reindex", include_in_schema=False)
 def reindex(request: Request):
     """자동 수집 뒤 서버 안에서 색인을 다시 만든다 (Chroma를 두 프로세스가 같이 쓰지 않게).
@@ -58,10 +79,7 @@ def reindex(request: Request):
     이 PC에서 직접 온 요청만 받는다: 주소가 127.0.0.1이고, Cloudflare 터널을 거친 표시(CF-Connecting-IP)가 없고,
     서버가 켜질 때 data/에 만든 토큰이 맞아야 한다. 외부에서는 터널을 거쳐도 열리지 않는다.
     """
-    host = request.client.host if request.client else ""
-    expected = REINDEX_TOKEN_FILE.read_text(encoding="utf-8") if REINDEX_TOKEN_FILE.exists() else ""
-    if (host not in ("127.0.0.1", "::1") or "cf-connecting-ip" in request.headers
-            or not expected or not hmac.compare_digest(request.headers.get("x-reindex-token", ""), expected)):
+    if not _local_with_token(request):
         return error(403, "FORBIDDEN", "허용되지 않은 요청입니다.")
     if not _reindex_lock.acquire(blocking=False):
         return error(409, "BUSY", "이미 색인을 만드는 중입니다.")
