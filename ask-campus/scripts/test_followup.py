@@ -101,3 +101,25 @@ def test_change_question_does_not_use_unrelated_faq():
     # 금액은 숫자 전체가 근거에 있어야 한다 ('0원'이 '590,000원'에 걸리면 안 됨)
     assert not _grounded("식대는 0원입니다.", ["명인관 590,000원 - 20,000원"])
     assert _grounded("보증금은 20,000원입니다.", ["명인관 590,000원 - 20,000원"])
+
+
+def test_sources_of_same_notice_are_merged():
+    from src.server.rag import _sources_from_chunks
+
+    def h(title, url, score):
+        return {"score": score, "meta": {"title": title, "source_url": url, "menu_path": "", "collected_at": ""}}
+    t = "[공지] [한국장학재단] 2027년 1학기 국가장학금 1차 신청 안내"
+    out = _sources_from_chunks([h(t + " (첨부: 붙임2 매뉴얼(모바일).pdf)", "u/77", 0.76),
+                                h(t + " (첨부: 붙임1 매뉴얼(홈페이지).pdf)", "u/77", 0.75),
+                                h("경찰소방행정학부: " + t, "d/12", 0.74),
+                                h("학사일정: 2027학년도 제 1학기 등록", "c/1", 0.74)])
+    assert [s["title"] for s in out] == [t, "학사일정: 2027학년도 제 1학기 등록"]
+
+
+def test_generic_link_keeps_url():
+    from src.ingest.html_utils import soup_of, text_lines
+    s = soup_of('<div>브로슈어 : [<a href="https://example.com/b.pdf">보기</a>] '
+                '<a href="https://example.com/n">학사공지 안내</a></div>')
+    lines = text_lines(s.div)
+    assert "보기 https://example.com/b.pdf" in lines        # 뜻 없는 링크 글자에는 주소를 붙인다
+    assert "학사공지 안내" in lines                           # 뜻 있는 링크 글자는 그대로
