@@ -123,3 +123,17 @@ def test_generic_link_keeps_url():
     lines = text_lines(s.div)
     assert "보기 https://example.com/b.pdf" in lines        # 뜻 없는 링크 글자에는 주소를 붙인다
     assert "학사공지 안내" in lines                           # 뜻 있는 링크 글자는 그대로
+
+
+def test_sources_only_what_the_answer_used():
+    from src.server.rag import _cited
+    link = {"document": "[AI소프트웨어학과] AI소프트웨어학과 관련링크\n1. AI소프트웨어학과 홍보 브로슈어 : [보기]\n"
+                        "2. AI소프트웨어학과 유튜브 : [보기]\n3. AI소프트웨어학과 인스타그램 : [보기]\n4. AI소프트웨어학과 블로그 : [보기]"}
+    job = {"document": "[AI소프트웨어학과] (주) 다우기술\n관련 링크 : https://www.jobkorea.co.kr/Recruit/GI_Read/47339771"}
+    home = {"document": "[AI소프트웨어학과] 우와!! 새로운 학과 홈페이지 메인\n멋진 홈페이지 메인을 소개합니다."}
+    answer = "AI소프트웨어학과 관련 링크는 다음과 같습니다:\n- 홍보 브로슈어: [보기]\n- 유튜브: [보기]\n- 인스타그램: [보기]\n- 블로그: [보기]"
+    assert _cited("AI 소프트웨어 학과 링크좀", answer, [link, job, home]) == [link]
+    # 두 근거를 섞어 쓴 답이면 둘 다 남는다
+    a = {"document": "국가근로 교내근로 시급은 10,320원입니다."}
+    b = {"document": "근로 가능 시간은 일일 최대 8시간, 주간 최대 20시간입니다."}
+    assert _cited("근로장학 시급이랑 시간", "교내근로 시급은 10,320원이고 일일 최대 8시간, 주간 최대 20시간입니다.", [a, b]) == [a, b]
