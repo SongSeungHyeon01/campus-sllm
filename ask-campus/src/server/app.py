@@ -81,6 +81,7 @@ class AskIn(BaseModel):
     campus: str | None = None
     interests: list[str] = []
     department: str | None = Field(None, description="학과 (되묻기에서 고른 값). 저장하지 않고 이번 답에만 쓴다")
+    previous: str | None = Field(None, max_length=400, description="바로 앞 질문. 이어서 묻는 짧은 질문이면 합쳐서 찾는다")
 
 
 def error(status: int, code: str, message: str):
@@ -131,7 +132,7 @@ def ask(body: AskIn, request: Request):
     # 평가 표시는 이 PC에서 직접 보낸 요청만 받는다 (터널로 들어온 요청은 항상 사용자 질문)
     host = request.client.host if request.client else ""
     test = body.test and host in ("127.0.0.1", "::1") and "cf-connecting-ip" not in request.headers
-    return rag.ask(q, body.category, body.campus, body.department, test, tuple(body.exclude[:60]))
+    return rag.ask(q, body.category, body.campus, body.department, test, tuple(body.exclude[:60]), body.previous)
 
 
 class FeedbackIn(BaseModel):

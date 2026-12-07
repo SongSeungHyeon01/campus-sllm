@@ -305,6 +305,16 @@ def register_pending(question: str, category: str | None, campus: str | None, qv
 
 _DATE = re.compile(r"(20\d{2})\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})")
 _WHEN = ("언제", "날짜", "기간", "일정", "며칠", "몇 일", "마감", "까지", "시작", "아직", "지금도")
+_AMOUNT_UNTIL = re.compile(r"(학점|번|회|명|개|살|시간|점|원|%)\s*까지")
+
+
+def _asks_when(question: str) -> bool:
+    """날짜·기간을 묻는가. '몇 학점까지', '몇 번까지'의 '까지'는 양을 묻는 말이라 빼고 본다.
+
+    12/01 원인 분석: '학고 맞으면 수강신청 몇 학점까지 돼요?'를 날짜 질문으로 읽어
+    학사일정(수강신청 기간)이 근거 자리를 차지하고 학사경고 규정(검색 2위)이 빠졌다.
+    """
+    return any(w in _AMOUNT_UNTIL.sub("", question) for w in _WHEN)
 
 
 def _dates(text: str) -> list[str]:
@@ -360,7 +370,7 @@ def _rerank(question: str, hits: list[dict], now: datetime) -> list[dict]:
     if "대학원" not in question:
         hits = [h for h in hits if not h["meta"].get("title", "").startswith("대학원:")]
     hits = _newest_of_series(question, hits)
-    if not any(w in question for w in _WHEN):
+    if not _asks_when(question):
         return hits
     # 반년 넘게 지난 일정만 내린다. 올해 이미 지난 일정(하계 계절학기, 2학기 수강정정)을 묻는 질문도 있어서
     today, stale = now.strftime("%Y-%m-%d"), (now - timedelta(days=180)).strftime("%Y-%m-%d")
@@ -500,7 +510,11 @@ def _stale_note(question: str, answer: str, used: list[dict], now: datetime) -> 
     return f"올해 일정은 아직 올라오지 않았어요. 가장 최근 자료({max(ds)[:4]}년) 기준으로 알려 드려요.\n{answer}"
 
 
-_CLUB_LIST = ("뭐있", "뭐 있", "뭐가 있", "목록", "종류", "어떤", "알려", "몇 개", "몇개", "있어", "있나", "추천", "신청할")
+_CLUB_LIST = ("뭐있", "뭐 있", "뭐가 있", "목록", "종류", "어떤", "알려", "몇 개", "몇개", "있어", "있나", "추천", "신청할",
+              "밖에", "다른", "전부", "전체", "모든", "더 있", "또 있")
+# 동아리 전체를 묻는 말. 이때는 sLLM보다 먼저 동아리현황으로 답한다
+# (11/24 질문 기록: '동아리가 그거밖에 없니'에 sLLM이 종교 분과 둘만 답함. 동아리는 19개)
+_ALL_CLUBS = re.compile(r"밖에\s*없|다른\s*(동아리|건|거|것)|더\s*있|또\s*있|전부|전체|모든")
 # 분과를 가리키는 말 → 동아리현황의 분과 이름에 들어 있는 말
 _CLUB_GROUP = {"운동": "체육", "체육": "체육", "스포츠": "체육", "종교": "종교", "신앙": "종교", "공연": "공연",
                "예술": "공연", "음악": "공연", "밴드": "공연", "학술": "학술", "공부": "학술", "봉사": "봉사"}
@@ -611,7 +625,7 @@ def _calendar_answer(question: str, hits: list[dict], now: datetime) -> tuple[st
     sLLM이 2위 일반 안내('학사일정에 명시된 기간')를 보고 '추후 공지'라고 답했다.
     질문의 핵심어가 일정 이름에 절반 이상 들어 있고, 다가오는 일정이거나 과거형으로 물은 경우만 쓴다.
     """
-    if not hits or not any(w in question for w in _WHEN) or _TWO_Q.search(question):
+    if not hits or not _asks_when(question) or _TWO_Q.search(question):
         return None
     m = _CAL.match(hits[0]["document"])
     if not m:
@@ -656,6 +670,8 @@ def _refund_answer(question: str, now: datetime) -> tuple[str, list[dict]] | Non
     날짜를 비교하는 계산이라 sLLM에 맡기지 않는다 (11/22 평가에서 못 답함). 특정 비율·날짜를 물으면 일반 경로로.
     """
     c = question.replace(" ", "")
+    if "계절" in c:          # 계절학기 환불은 정규학기 환불선과 기준이 다르다 (_season_refund_hits)
+        return None
     if not (("등록금" in c or "학비" in c) and any(w in c for w in ("환불", "돌려받", "반환"))):
         return None
     if not any(w in c for w in ("지금", "오늘", "자퇴하면", "휴학하면", "그만두면")) or re.search(r"\d/\d|마지막|반돌려", c):
@@ -771,7 +787,7 @@ _EVENTS = [(("복학",), "복학"), (("재입학",), "재입학"), (("수강정�
 def _upcoming_event(question: str) -> list[dict]:
     """11/22: '다음 학기 등록금 언제 내요?', '3월에 복학하려는데 신청 언제?'에 학사일정이 근거에 없어 날짜를 못 알려 줬다."""
     compact = question.replace(" ", "")
-    if not any(w in question for w in _WHEN) and not any(w in compact for w in ("이의신청", "성적정정")):
+    if not _asks_when(question) and not any(w in compact for w in ("이의신청", "성적정정")):
         return []
     if any(w in compact for w in ("환불", "돌려", "반환", "분할", "였", "했어", "지난", "작년")):
         return []
@@ -802,6 +818,7 @@ def _upcoming_event(question: str) -> list[dict]:
 
 
 _JOSA = re.compile(r"(에서|에게|으로|까지|부터|이랑|하고|은|는|이|가|을|를|에|도|로|의|랑|과|와|요)$")
+_ENDING = re.compile(r"(은데|는데|인데|한데|싶어|싶은|해야|하면|해서|했는|하는|나요|까요|어요|아요|해요|돼요|되나|되요|ㄴ데|였는|었는)$|^싶")
 
 
 def _rare_word_hits(question: str, qvec: list[float], where: dict | None, hits: list[dict]) -> list[dict]:
@@ -811,7 +828,9 @@ def _rare_word_hits(question: str, qvec: list[float], where: dict | None, hits: 
     """
     top = " ".join(h["document"] for h in hits[:config.CONTEXT_K])
     for w in sorted({_JOSA.sub("", t) for t in re.findall(r"[가-힣A-Za-z]{3,}", question)}, key=len, reverse=True):
-        if len(w) < 3 or w in clarifier.FILLER or w in _CHAT_WORDS or w in top:
+        # 12/01: '조기졸업 하고 싶은데 …'의 '싶은데'를 드문 낱말로 보고 그 말이 든 '취업계 문의' Q&A를 근거로 넣었다.
+        # 말끝(…은데·…해야·…나요)은 무엇을 묻는지 나타내지 않으니 고르지 않는다
+        if len(w) < 3 or w in clarifier.FILLER or w in _CHAT_WORDS or w in top or _ENDING.search(w):
             continue
         with db.connect() as con:
             n = con.execute("SELECT count(*) FROM chunk WHERE instr(content, ?)", (w,)).fetchone()[0]
@@ -823,8 +842,62 @@ def _rare_word_hits(question: str, qvec: list[float], where: dict | None, hits: 
     return []
 
 
+def _season_refund_hits(question: str) -> list[dict]:
+    """계절학기 환불·수강취소 질문이면 가장 최근 계절학기 수강 안내(첨부 PDF)의 일정·환불 조각을 돌려준다.
+
+    환불 기준(학사규정 제57조: 수업개시일 전 전액, 1/3 경과 전 2/3 …)과 수업 시작일이 이 안내에만 있다.
+    학과 게시판에 같은 글이 다시 올라오므로 본부 공지를 먼저 쓴다.
+    """
+    c = question.replace(" ", "")
+    if "계절" not in c or not any(w in c for w in ("환불", "돌려받", "반환", "취소")):
+        return []
+    with db.connect() as con:
+        rows = con.execute("SELECT chunk_id, title, content, source_url, menu_path, collected_at, category, posted_at "
+                           "FROM chunk WHERE title LIKE '%계절학기 시간표 및 수강신청 안내 (첨부:%' "
+                           "AND (content LIKE '%수업 진행%' OR content LIKE '%환불%' OR content LIKE '%반환하지%') "
+                           "ORDER BY posted_at DESC, rowid").fetchall()
+    if not rows:
+        return []
+    main = [r for r in rows if ": " not in r["title"].split(" (첨부")[0]] or rows   # '초등특수교육과: …' 같은 재게시 제외
+    newest = [r for r in main if r["posted_at"] == main[0]["posted_at"]]
+    return [{"id": r["chunk_id"], "score": 1.0, "document": r["content"],
+             "meta": {"title": r["title"], "category": r["category"], "campus": "공통", "source_url": r["source_url"],
+                      "menu_path": r["menu_path"] or "", "collected_at": r["collected_at"]}}
+            for r in newest[:config.CONTEXT_K - 1]]
+
+
+_SEASON_RULE = re.compile(r"^\s*[가나다라]\.\s*(수업개시일[^:：]*?)\s*[:：]\s*(.+?)\s*$")
+_SEASON_START = re.compile(r"계절학기 수업 진행\s*:\s*(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})")
+
+
+def _season_refund_answer(question: str) -> tuple[str, list[dict]] | None:
+    """계절학기 환불 기준을 안내문 문장 그대로 보여 준다.
+
+    12/07 확인: 근거(가. 수업개시일 전: 전액 / 나. 1/3 경과 전: 2/3 …)를 넘겨도 sLLM이 '전액 환불은 1/3 경과 전까지'로 잘못 읽었다.
+    """
+    hits = _season_refund_hits(question)
+    if not hits:
+        return None
+    lines = "\n".join(h["document"] for h in hits).splitlines()
+    rules = [m for ln in lines if (m := _SEASON_RULE.match(ln))]
+    if not rules:
+        return None
+    start = next((m for ln in lines if (m := _SEASON_START.search(ln))), None)
+    name = re.search(r"\d{4}학년도 [동하]계 계절학기", hits[0]["meta"]["title"])
+    law = " 학사 규정 제57조에 따라" if any("제57조" in ln for ln in lines) else ""
+    out = [f"{name[0] if name else '계절학기'} 수강을 취소하면{law} 이렇게 환불합니다."]
+    out += [f"· {m[1].strip()}: {m[2].strip()}" for m in rules]
+    if start:
+        out.append(f"전액을 돌려받으려면 수업 시작일({start[1]}. {int(start[2])}. {int(start[3])}.) 전에 수강을 취소해야 합니다.")
+    if any("수강취소원 제출일 기준" in ln for ln in lines):
+        out.append("환불 기준은 수강취소원을 낸 날로 정합니다.")
+    return "\n".join(out), hits
+
+
 def _rule_hits(question: str, qvec: list[float]) -> list[dict]:
-    compact = re.sub("졸업식|졸업앨범|졸업사진", "", question.replace(" ", ""))
+    # 12/01: '조기졸업 언제까지 신청?'에 '졸업' 규정 페이지(0.55)가 앞에 고정되어 신청 공고(검색 2위, 0.70)가 빠졌다.
+    # 조기졸업은 '부·복수전공' 페이지와 학기별 공고에 있다
+    compact = re.sub("졸업식|졸업앨범|졸업사진|조기졸업", "", question.replace(" ", ""))
     out = []
     for words, title in _RULE_PAGES:
         if any(w in compact for w in words):
@@ -909,11 +982,26 @@ def _ranked_hits(qvec: list[float], where: dict | None, question: str = "") -> l
     official = _with_club_summary([h for h in official if h not in student])
     qna = sorted(search({"category": "Q&A"}) + student, key=lambda h: h["score"], reverse=True)
     cal_top = any(h["meta"].get("title", "").startswith("학사일정:") for h in official[:2])
-    front = [] if cal_top and any(w in question for w in _WHEN) else _rule_hits(question, qvec)
+    season = _season_refund_hits(question)
+    if season:
+        # 12/07 피드백: '계절학기 등록금 전액 환불 마감?'에 정규학기 '등록금 환불 5/6선(9/30)'으로 답했다
+        official = [h for h in official if not h["meta"].get("title", "").startswith("학사일정: 등록금 환불")]
+    front = season or ([] if cal_top and _asks_when(question) else _rule_hits(question, qvec))
     front = (_upcoming_event(question) + front)[:config.CONTEXT_K - 1] or _rare_word_hits(question, qvec, where, official + qna)
     if front:
         ids = {h["id"] for h in front}
-        official = front + [h for h in official if h["id"] not in ids]
+        others = [h for h in official if h["id"] not in ids]
+        # 앞에 고정하는 근거(다가오는 학사일정, 규정 페이지)는 한 자리만 확실히 준다. 둘째 자리는 고정 근거와
+        # 검색 1위 중 점수가 높은 쪽. 12/01 원인 분석: '복학 신청 기간 놓쳤는데 제적되나요?'에 학사일정·학적변동이
+        # 두 자리를 다 차지해 검색 1위인 '어떤 경우 제적처리 될 수 있나요?' FAQ(0.74)가 빠졌다.
+        # 단, 질문 낱말로 고른 규정 페이지 두 개('복학'+'수강신청' → 학적변동·수강신청안내)는 둘 다 둔다.
+        # 같은 날 회귀 확인: '복학 신청 전에 수강신청 먼저 해도 돼요?'의 답('복학처리 후 수강신청')이 둘째 규정 페이지에 있었다
+        second = front[1:2]
+        event_first = front[0]["meta"].get("title", "").startswith("학사일정:")
+        if others and (not second or (event_first and others[0]["score"] > second[0]["score"])):
+            official = front[:1] + others[:1] + second + others[1:]
+        else:
+            official = front + others
     top = official[:config.CONTEXT_K - 1] + qna[:1]
     rest = official[config.CONTEXT_K - 1:] + qna[1:]
     return top + rest           # 앞에서부터 CONTEXT_K개가 sLLM에 넘어감
@@ -1159,7 +1247,10 @@ _ABBR = [(re.compile(r"통버"), "통학버스"), (re.compile(r"아캠"), "아�
          (re.compile(r"선관위"), "선거관리위원회")]
 # 서로 다른 대상: 질문에 한쪽이 있는데 FAQ 질문에 그 말이 없으면 FAQ를 쓰지 않는다
 # (11/20: '시내버스 요금 얼마야?'가 '통학버스 요금은 얼마인가요?' FAQ에 0.82로 걸려 '무료'라고 답할 뻔함)
-_DISTINCT = [("시내버스", "통학버스", "셔틀버스", "고속버스"), ("국가장학금", "교내장학금"), ("아산", "영동")]
+# 12/07: '국가장학금 신청 기간 알려줘'가 FAQ '국가장학금 심사 중인데 언제 입금되나요?'(0.78)로 답해졌다. 둘 다 '날짜'를 묻지만
+# 묻는 일(신청·입금)이 다르다
+_DISTINCT = [("시내버스", "통학버스", "셔틀버스", "고속버스"), ("국가장학금", "교내장학금"), ("아산", "영동"),
+             ("신청", "입금", "지급", "납부", "환불", "발급")]
 
 
 def _next_semester(now: datetime) -> str:
@@ -1209,16 +1300,41 @@ def _faq_conflicts(question: str, faq_question: str) -> bool:
 _EXCLUDE: ContextVar[tuple[str, ...]] = ContextVar("exclude", default=())
 
 
+# 앞 질문에 이어서 묻는 말. 11/24 질문 기록: '캡스톤 디자인 과목에 대해 설명해줘' 다음 'AI 소프트웨어학과에서 찾아줘',
+# 'C.C.C, S.F.C가 뭐지' 다음 '동아리가 그거밖에 없니'를 앞 질문 없이 따로 찾아 엉뚱하게 답했다
+_FOLLOW = re.compile(r"그거|그건|그게|그것|그럼|그러면|거기|이거|이건|그\s*중|그\s*(과목|학과|동아리|장학금|공지|날)"
+                     r"|밖에\s*없|더\s*없|또\s*있|다른\s*(건|거|것)|에서\s*(찾아|알려|보여)|에서는|[은는]요\s*\??$")
+_MORE = re.compile(r"밖에\s*없|더\s*없|또\s*있|다른\s*(건|거|것)")
+_MORE_FILLER = ("그거", "그건", "그게", "그것", "이거", "이건", "밖에", "있", "없", "다른", "뭐", "더", "또", "전부")
+
+
+def with_previous(question: str, previous: str | None) -> str:
+    """짧고 앞 질문을 가리키는 질문이면 앞 질문을 붙여 하나로 찾는다. 혼자서 뜻이 통하는 질문은 그대로 둔다."""
+    prev = (previous or "").strip()
+    if not prev or prev == question or len(question.replace(" ", "")) > 25 or not _FOLLOW.search(question):
+        return question
+    if _MORE.search(question):
+        # '동아리가 그거밖에 없니'는 '동아리' 전체를 묻는다. 주제어가 있으면 앞 질문(C.C.C 설명)을 붙이지 않는다
+        own = [t for t in re.findall(r"[가-힣A-Za-z]{2,}", question) if not t.startswith(_MORE_FILLER)]
+        if own:
+            return question
+    for named, other in (("아산", "영동"), ("영동", "아산")):     # '영동은요?' → 앞 질문의 아산을 뺀다
+        if named in question:
+            prev = prev.replace(other, "")
+    return re.sub(r"\s+", " ", f"{prev} {question}").strip()
+
+
 def ask(question: str, category: str | None = None, campus: str | None = None,
         department: str | None = None, test: bool = False,
-        exclude: tuple[str, ...] = ()) -> dict:
-    """test=True(평가 스크립트)면 답변 대기에 올리지 않고, 질문 기록에 '평가'로 남긴다."""
+        exclude: tuple[str, ...] = (), previous: str | None = None) -> dict:
+    """test=True(평가 스크립트)면 답변 대기에 올리지 않고, 질문 기록에 '평가'로 남긴다.
+    previous: 채팅에서 바로 앞에 한 질문. 이어서 묻는 짧은 질문이면 합쳐서 찾는다 (with_previous)."""
     t0 = time.perf_counter()
     _EXCLUDE.set(tuple(exclude) if test else ())
-    question = _normalize(question.strip())
+    question = _normalize(with_previous(question.strip(), previous))
     qvec = index.embed([question])[0]
     result = {"answer_type": "근거없음", "answer": NOT_FOUND_ANSWER, "sources": [], "schedule": None,
-              "clarify": None, "pending_registered": False}
+              "clarify": None, "pending_registered": False, "question": question}   # question: 앞 질문을 붙였으면 합친 질문
     answered_by, contexts = None, []          # 기록용: 누가 답했나(llm·timetable), sLLM에 넘긴 근거
 
     # 되묻기를 FAQ보다 먼저 본다 (11/20: '통학버스' 한 단어에 요금 FAQ '무료입니다'로 답했음)
@@ -1257,6 +1373,12 @@ def ask(question: str, category: str | None = None, campus: str | None = None,
         if contest:
             result.update(answer_type="문서", answer=contest[0], sources=contest[1])
 
+    if result["answer_type"] == "근거없음" and answered_by is None and "동아리" in question and _ALL_CLUBS.search(question):
+        clubs = _club_list(question)
+        if clubs:
+            answered_by = "clubs"
+            result.update(answer_type="문서", answer=clubs[0], sources=clubs[1])
+
     if result["answer_type"] == "근거없음" and answered_by is None:
         where = _campus_filter(campus)
         if category:
@@ -1281,7 +1403,7 @@ def ask(question: str, category: str | None = None, campus: str | None = None,
             if table:
                 contexts, used = table
                 tq = _timetable_query(question, contexts[0], now)
-            cal = None if tq else (_refund_answer(question, now) or _graduation_answer(question)
+            cal = None if tq else (_season_refund_answer(question) or _refund_answer(question, now) or _graduation_answer(question)
                                    or _calendar_answer(question, hits, now))
             if tq:
                 text = _timetable_answer(tq, contexts[0].split("\n", 1)[0])

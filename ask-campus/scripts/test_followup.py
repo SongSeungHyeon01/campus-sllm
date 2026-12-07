@@ -1,0 +1,80 @@
+"""이어서 묻는 질문, 계절학기 환불 근거, 학식 캠퍼스 시험 (12/07 답변 피드백·질문 기록에서 찾은 문제).
+
+사용 (ask-campus 폴더에서): .venv/Scripts/python -m pytest scripts/test_followup.py -q
+계절학기·학식 시험은 수집해 둔 자료(data/)를 쓴다. 자료가 없으면 건너뛴다.
+"""
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from src.server import cafeteria  # noqa: E402
+from src.server.rag import (_club_list, _refund_answer, _season_refund_answer,  # noqa: E402
+                            _season_refund_hits, with_previous)
+
+KST = datetime.fromisoformat("2026-12-03T22:45:00+09:00")
+
+
+def test_followup_joins_previous_question():
+    assert with_previous("AI 소프트웨어학과에서 찾아줘", "캡스톤 디자인 과목에 대해 설명해줘") == \
+        "캡스톤 디자인 과목에 대해 설명해줘 AI 소프트웨어학과에서 찾아줘"
+
+
+def test_followup_other_campus_replaces_previous_campus():
+    assert with_previous("영동은요?", "오늘 아산 학식 메뉴") == "오늘 학식 메뉴 영동은요?"
+
+
+def test_standalone_question_is_kept():
+    assert with_previous("국가장학금 신청 기간 알려줘", "휴학 신청 방법") == "국가장학금 신청 기간 알려줘"
+    assert with_previous("그럼 계절학기 등록금 전액 환불이 가능한 수강 취소 마감 기한은 언제까지인가요", "x") \
+        == "그럼 계절학기 등록금 전액 환불이 가능한 수강 취소 마감 기한은 언제까지인가요"     # 길면 혼자서도 뜻이 통한다
+    assert with_previous("그거 뭐야", None) == "그거 뭐야"
+
+
+def test_season_refund_uses_season_guide_not_semester_refund():
+    q = "계절학기 등록금 전액 환불이 가능한 수강 취소(환불 신청) 마감 기한이 언제까지인가요?"
+    assert _refund_answer(q, KST) is None                    # 정규학기 환불선 계산으로 답하지 않는다
+    hits = _season_refund_hits(q)
+    if not hits:
+        pytest.skip("계절학기 수강 안내 자료가 없음")
+    text = " ".join(h["document"] for h in hits)
+    assert "수업개시일 전" in text and "반환하지" in text and "수업 진행" in text
+    assert all("학사일정" not in h["meta"]["title"] for h in hits)
+    assert _season_refund_hits("등록금 환불 언제까지?") == []    # 계절학기가 아니면 손대지 않는다
+
+
+def test_season_refund_answer_quotes_rules():
+    out = _season_refund_answer("계절학기 등록금 전액 환불이 가능한 수강 취소 마감 기한이 언제까지인가요?")
+    if out is None:
+        pytest.skip("계절학기 수강 안내 자료가 없음")
+    text = out[0]
+    assert "· 수업개시일 전: 납부한 납입금 전액" in text      # 전액은 '수업개시일 전'까지 (1/3 경과 전은 2/3)
+    assert "반환하지 아니함" in text and "수업 시작일(" in text
+
+
+def test_more_followup_with_own_topic_is_not_joined():
+    assert with_previous("동아리가 그거밖에 없니", "C.C.C, S.F.C가 뭐지") == "동아리가 그거밖에 없니"
+    assert with_previous("그거밖에 없어?", "종교 동아리 뭐 있어") == "종교 동아리 뭐 있어 그거밖에 없어?"
+    out = _club_list("동아리가 그거밖에 없니")
+    if out is None:
+        pytest.skip("동아리현황 자료가 없음")
+    assert "모두 19개" in out[0] or out[0].count("분과") >= 5
+
+
+def test_cafeteria_follows_campus_named_in_question():
+    days = [d for d, meals in cafeteria._load()[1].items() if any(c == "영동" for c, _ in meals)]
+    if not days:
+        pytest.skip("영동 식단 자료가 없음")
+    out = cafeteria.answer("오늘 날짜로 영동 학식 메뉴 좀 알려줘", "아산", datetime.fromisoformat(f"{days[0]}T11:00:00+09:00"))
+    if out is None or not out[1]:
+        pytest.skip("그 날짜 식단 자료가 없음")
+    assert "영동" in out[0].splitlines()[0] and "아산" not in out[0]
+
+
+def test_faq_not_used_when_asked_event_differs():
+    from src.server.rag import _faq_conflicts
+    assert _faq_conflicts("국가장학금 신청 기간 알려줘", "국가장학금 심사 중인데 언제 입금되나요?")
+    assert not _faq_conflicts("국가장학금 심사중이라고 뜨는데 언제 입금돼요?", "국가장학금 심사 중인데 언제 입금되나요?")
+    assert not _faq_conflicts("장학금 신청했는데 언제 입금돼요?", "국가장학금 심사 중인데 언제 입금되나요?")
