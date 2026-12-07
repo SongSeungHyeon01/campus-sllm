@@ -10,6 +10,7 @@
 import re
 from urllib.parse import urljoin, urlparse
 
+from . import attachments
 from .fetch import BASE_URL, Fetcher
 from .html_utils import clean, cms_content, page_title, soup_of, text_lines
 from .login_sources import mask
@@ -51,6 +52,21 @@ DEPARTMENTS = [
     ("대학원", "https://graduate.u1.ac.kr/graduate/index.do", "공통"),
 ]
 
+# 12/06: 메인 첫 화면에 연결된 부속 기관 사이트 (학과 사이트와 같은 CMS). 학과는 위 목록으로 모두 수집하고 있었다.
+# 로그인 시스템(학사정보·LMS·역량관리·인트라넷), robots.txt가 막은 강의계획서(spview), 형식이 다른 생활관·도서관은 넣지 않았다.
+INSTITUTES = [
+    ("입학안내", "https://ipsi.u1.ac.kr/ipsi/main.do", "공통"),
+    ("취창업지원센터", "https://ipsi.u1.ac.kr/u1job/index.do", "공통"),
+    ("학생생활상담센터", "https://ipsi.u1.ac.kr/counsel/index.do", "공통"),
+    ("교수학습개발센터", "https://ipsi.u1.ac.kr/ctl/index.do", "공통"),
+    ("장애학생지원센터", "https://ipsi.u1.ac.kr/supporter/index.do", "공통"),
+    ("사회봉사센터", "https://ipsi.u1.ac.kr/volunteer/index.do", "공통"),
+    ("총동문회", "https://ipsi.u1.ac.kr/alumni/index.do", "공통"),
+    ("IR센터", "https://ipsi.u1.ac.kr/ircenter/ir-center.do", "공통"),
+    ("충북ANCHOR사업단", "https://www.u1.ac.kr/cbrise/index.do", "영동"),
+    ("충남ANCHOR사업단", "https://www.u1.ac.kr/cnrise/index.do", "아산"),
+]
+
 # 다른 수집기가 이미 넣는 페이지
 COVERED = ("/u1/academic/academic-calendar.do", "/u1/life/bus01.do", "/u1/life/bus01-01.do", "/u1/life/bus02.do",
            "/u1/life/bus02-01.do", "/u1/life/status.do", "/u1/community/academic.do", "/u1/community/common.do",
@@ -64,6 +80,12 @@ SKIP_TITLE = re.compile(r"^test\b", re.I)               # 'test 공지사항' �
 #        사용자 결정으로 다시 수집하되 가리는 쪽으로 바꿨다 (오류보고서 2026-11-20_student-posts-crawled.md)
 STUDENT_BOARDS = re.compile(r"(free|qna|q-a|board|communication|compliment|report|counsel|reinstatement|"
                             r"proud-alumni|admissions|modification|open\.do|suggest|petition)", re.I)
+
+
+def is_student_board(url: str) -> bool:
+    """사이트 이름 칸(/counsel/ 같은 첫 칸)은 빼고 본다. 12/06: 학생생활상담센터(/counsel/) 사이트 전체가
+    학생 게시판으로 잡혀 안내 페이지의 상담 전화번호까지 가려질 뻔했다."""
+    return bool(STUDENT_BOARDS.search(urlparse(url).path.split("/", 2)[-1]))
 # 11/21: 열린 총장 게시판(open.do) 목록의 '비밀글 이름 26.10.16', 학과 자료실 글의 '1학년 이름 입니다',
 #        홈페이지 수정 요청(modification.do) 글이 가려지지 않고 들어갔다 → 아래 규칙을 모든 페이지·게시판에 적용
 _LIST_NAME = re.compile(r"(?<![가-힣])([가-힣]{2,4})(?=\s+\d{2}\.\d{2}\.\d{2}(?!\d)\s+(?:조회|\d))")
@@ -127,7 +149,7 @@ def _static(url: str, html: str, title_prefix: str, category: str, campus: str, 
     lines = text_lines(content)
     if sum(len(x) for x in lines) < 40:          # 거의 빈 페이지
         return []
-    private = bool(STUDENT_BOARDS.search(urlparse(url).path))
+    private = is_student_board(url)
     lines = [scrub_names(mask(x) if private else x, board_list=private) for x in lines]
     name = page_title(html) or menu.split(" > ")[-1]
     header = f"[{title_prefix}] {name}"
@@ -144,7 +166,7 @@ def _board(f: Fetcher, url: str, first_html: str, title_prefix: str, category: s
     학생이 쓰는 게시판이면 전화번호·학번·이메일을 가린다.
     """
     out, seen = [], set()
-    private = bool(STUDENT_BOARDS.search(urlparse(url).path))
+    private = is_student_board(url)
     html = first_html
     for page in range(max_pages):
         if page:
@@ -196,9 +218,12 @@ def _board(f: Fetcher, url: str, first_html: str, title_prefix: str, category: s
                     return scrub_names(x)
             lines, title = [hide(x) for x in lines], hide(title)
             header = f"[{title_prefix}] {title} (게시일 {posted or '미상'})"
+            meta = {"campus": campus, "posted_at": posted, "menu_path": menu}
             for i, text in enumerate(pack(header, lines)):
                 out.append(Chunk(_id(view_url, i), category, f"{title_prefix}: {title}", text, view_url, now_kst(),
-                                 {"campus": campus, "posted_at": posted, "menu_path": menu}))
+                                 meta))
+            if not private:                      # 학생 게시판 첨부는 개인 서류일 수 있어 받지 않는다
+                out += attachments.chunks(f, view, view_url, header, f"{title_prefix}: {title}", category, meta, _id)
         if new == 0 and (old or not rows):           # 이 쪽부터는 오래된 글뿐
             break
     return out
@@ -238,10 +263,11 @@ def main_site(f: Fetcher, since: str, max_pages: int) -> list[Chunk]:
     return out
 
 
-def departments(f: Fetcher, since: str, max_pages: int) -> list[Chunk]:
-    """DEPARTMENTS의 학과·대학원 사이트마다 첫 화면 메뉴를 따라 수집한다. 캠퍼스는 학과 소속 캠퍼스로 붙인다."""
+def departments(f: Fetcher, since: str, max_pages: int, sites=None, category: str = "학과",
+                menu_root: str = "대학·대학원") -> list[Chunk]:
+    """학과·대학원(또는 sites로 받은 기관) 사이트마다 첫 화면 메뉴를 따라 수집한다. 캠퍼스는 소속 캠퍼스로 붙인다."""
     out = []
-    for name, start, campus in DEPARTMENTS:
+    for name, start, campus in sites or DEPARTMENTS:
         prefix = "/" + urlparse(start).path.split("/")[1] + "/"
         try:
             links = [u for u in _menu_links(f, start, prefix) if not SKIP.search(u)]
@@ -250,6 +276,11 @@ def departments(f: Fetcher, since: str, max_pages: int) -> list[Chunk]:
             continue
         n = len(out)
         for url in links:
-            out += _crawl(f, url, name, "학과", campus, f"대학·대학원 > {name} > {urlparse(url).path}", since, max_pages)
+            out += _crawl(f, url, name, category, campus, f"{menu_root} > {name} > {urlparse(url).path}", since, max_pages)
         print(f"  {name}: 페이지 {len(links)}개, 청크 {len(out) - n}개")
     return out
+
+
+def institutes(f: Fetcher, since: str, max_pages: int) -> list[Chunk]:
+    """INSTITUTES(입학·취창업·상담·교수학습·장애학생지원·봉사·동문회·IR·사업단) 사이트를 학과와 같은 방법으로 수집한다."""
+    return departments(f, since, max_pages, INSTITUTES, "기관", "부속기관")
