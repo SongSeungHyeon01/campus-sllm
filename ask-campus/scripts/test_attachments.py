@@ -55,3 +55,11 @@ def test_hwp_para_controls():
     tab = [9] + [0] * 6 + [9]
     buf = struct.pack(f"<{1 + len(tab) + 2}H", 0xAC00, *tab, 0xB098, 13)
     assert _hwp_para(buf) == "가\t나\n"
+
+
+def test_partly_masked_contacts_are_private():
+    # 채용 결과·생활관 합격 명단: 학교가 끝자리만 가려서 올린 연락처·생년월일 (12/07)
+    text = "\n".join(f"{i} 아산 협력교수 김가* 1975.03.1* 010-52{i}*-16{i}*" for i in range(3))  # privacy-allow: 가린 예시
+    assert private_reason("결과통보.pdf", text) is not None
+    assert private_reason("[1335]합격.pdf", "1 명인관") is not None
+    assert private_reason("2026 동계 안내.pdf", "문의 043-740-1265") is None

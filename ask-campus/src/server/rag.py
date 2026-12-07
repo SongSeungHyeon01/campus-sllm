@@ -9,6 +9,7 @@
 import json
 import re
 import time
+import unicodedata
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 
@@ -327,9 +328,14 @@ def _dates(text: str) -> list[str]:
 
 def _series(title: str) -> str:
     """'2026학년도 2학기 복수전공 … 신청 공고' → 연도·학기·학과·말머리를 뺀 이름"""
+    title = unicodedata.normalize("NFKC", title)       # '２０２５학년도 ２학기'처럼 전각 숫자로 쓴 제목
     t = re.sub(r"^[^:]{2,12}:\s*", "", title)
-    t = re.sub(r"\[[^\]]*\]|\([^)]*\)|20\d{2}\s*(학년도|년도|년)?|[12]\s*학기|[^가-힣A-Za-z]", "", t)
-    return "".join(sorted(t))          # '복수전공, 다전공, 부전공'과 '복수전공, 부전공, 다전공'을 같은 공지로
+    # 12/07: 생활관 공지는 같은 모집 안내라도 '아산캠퍼스'·'3차 이용'이 붙었다 빠졌다 해서 2025년 식대(625,500원)가
+    # 2026년 안내와 함께 근거로 들어갔다. 캠퍼스는 말머리에서 따로 구분하고, 차수·'이용'은 이름에서 뺀다
+    campus = next((c for c in ("아산", "영동") if c in title), "")
+    t = re.sub(r"\[[^\]]*\]|\([^)]*\)|20\d{2}\s*(학년도|년도|년)?|[12]\s*학기|(아산|영동)(캠퍼스)?|\d+\s*차|이용"
+               r"|[^가-힣A-Za-z]", "", t)
+    return campus + "".join(sorted(t))  # '복수전공, 다전공, 부전공'과 '복수전공, 부전공, 다전공'을 같은 공지로
 
 
 def _newest_of_series(question: str, hits: list[dict]) -> list[dict]:
@@ -339,26 +345,52 @@ def _newest_of_series(question: str, hits: list[dict]) -> list[dict]:
     또 묻지 않은 학과 사이트의 글(간호학과 자퇴 안내의 학과 전화번호)이 모든 학생에게 안내됐다 → 조금 내린다.
     """
     if re.search(r"20\d{2}|작년|지난|였|했어", question):
-        return hits
-    best: dict[str, tuple[str, str]] = {}
+        return _drop_reposts(hits)
+    best: dict[str, tuple[str, str, tuple]] = {}
 
     def posted(h):
         m = re.search(r"게시일 (20\d{2}-\d{2}-\d{2})", h["document"][:300])
         return m[1] if m else ""
     for h in hits:
-        key, d = _series(h["meta"].get("title", "")), posted(h)
-        if len(key) >= 8 and d and d > best.get(key, ("", ""))[0]:
-            best[key] = (d, h["meta"].get("source_url", ""))
+        title = h["meta"].get("title", "")
+        key, d = _series(title), posted(h)
+        if len(key) >= 8 and d and d > best.get(key, ("", "", ()))[0]:
+            best[key] = (d, h["meta"].get("source_url", ""), _edition(title))
     out = []
     for h in hits:
         title, key, d = h["meta"].get("title", ""), _series(h["meta"].get("title", "")), posted(h)
-        if len(key) >= 8 and d and key in best and d < best[key][0][:10] and d[:7] != best[key][0][:7]:
+        # 12/07: 학과 게시판에 같은 공지를 나중 날짜로 다시 올린 것(재게시)을 '새 판'으로 보고 본부 원본과 그 첨부를 지웠다
+        # ('국가장학금 1차 신청자가 2차에 수정 가능?'의 답이 든 매뉴얼 조각이 1위였는데 빠짐). 연도·학기·차수가 다를 때만 옛 판이다
+        if len(key) >= 8 and d and key in best and d < best[key][0][:10] and d[:7] != best[key][0][:7] \
+                and _edition(title) != best[key][2]:
             continue
         dept = title.split(":", 1)[0]
         if dept in departments.DEPARTMENTS and dept not in question and departments.find_in(question) != dept:
             h = {**h, "score": h["score"] - 0.03}
         out.append(h)
-    return sorted(out, key=lambda h: h["score"], reverse=True)
+    return _drop_reposts(sorted(out, key=lambda h: h["score"], reverse=True))
+
+
+def _edition(title: str) -> tuple:
+    """공지의 판: 연도·학기·계절·차수 ('2027년 1학기 … 1차' → ('2027', '1학기', '1차'))"""
+    t = unicodedata.normalize("NFKC", title).split(" (첨부")[0]
+    return tuple(re.sub(r"\s", "", x) for x in re.findall(r"20\d{2}|[12]\s*학기|하계|동계|\d+\s*차", t))
+
+
+def _drop_reposts(hits: list[dict]) -> list[dict]:
+    """본문이 똑같은 조각(학과 게시판에 그대로 다시 올린 공지)은 한 번만 둔다.
+
+    12/07: '기초학력증진 로그인 아이디?'의 근거 3자리 중 2자리가 본부 공지와 교수학습개발센터 재게시본(같은 본문)이라
+    아이디 형식이 든 첨부 조각(3위)이 빠졌다. 첫 줄(게시판 이름·제목)만 다르고 본문은 같다.
+    """
+    seen, out = set(), []
+    for h in hits:
+        body = re.sub(r"\s+", "", h["document"].split("\n", 1)[-1])[:300]
+        if len(body) >= 50 and body in seen:
+            continue
+        seen.add(body)
+        out.append(h)
+    return out
 
 
 def _rerank(question: str, hits: list[dict], now: datetime) -> list[dict]:
@@ -444,8 +476,10 @@ def _grounded(answer: str, contexts: list[str]) -> bool:
         return False
     if any(f"{b}-{c}" not in flat for _, b, c in _PHONE.findall(answer)):
         return False
+    # 금액은 숫자 전체가 근거에 있어야 한다. 12/07: 식대 칸의 '-'를 '0원'으로 읽었는데 '590,000원'의 0에 걸려 통과했다
+    nums = flat.replace(",", "")
     for num, man in _WON.findall(answer):
-        if num.replace(",", "") not in flat.replace(",", ""):
+        if not re.search(rf"(?<!\d){re.escape(num.replace(',', ''))}(?!\d)", nums):
             return False
     # 기간·학점·횟수 (11/22: 국가장학금 입금을 '심사 완료 후 1~2주', 편입생 졸업에 '교양 필수 11학점'을 지어냄)
     if any(f"{n}{u}" not in flat for n, u in _UNIT.findall(re.sub(r"\s+", "", answer))):
@@ -518,6 +552,22 @@ _ALL_CLUBS = re.compile(r"밖에\s*없|다른\s*(동아리|건|거|것)|더\s*�
 # 분과를 가리키는 말 → 동아리현황의 분과 이름에 들어 있는 말
 _CLUB_GROUP = {"운동": "체육", "체육": "체육", "스포츠": "체육", "종교": "종교", "신앙": "종교", "공연": "공연",
                "예술": "공연", "음악": "공연", "밴드": "공연", "학술": "학술", "공부": "학술", "봉사": "봉사"}
+
+
+def _dorm_site(question: str) -> tuple[str, list[dict]] | None:
+    """'기숙사 홈페이지 링크' → 수집한 생활관 사이트 주소. 주소는 각 조각의 출처에만 있고 본문에 없어 sLLM이 답하지 못했다 (12/07)."""
+    # '기숙사 주소'는 위치를 묻는 말일 수 있어 '주소'만으로는 답하지 않는다 ('사이트 주소'·'홈페이지 주소'는 위 낱말로 걸린다)
+    if not re.search(r"기숙사|생활관", question) or not re.search(r"홈페이지|사이트|링크|url", question, re.I):
+        return None
+    with db.connect() as con:
+        row = con.execute("SELECT collected_at FROM chunk WHERE source_url LIKE 'https://housing.u1.ac.kr/%' "
+                          "ORDER BY collected_at DESC LIMIT 1").fetchone()
+    if row is None:
+        return None
+    root = "https://housing.u1.ac.kr/"
+    src = [{"title": "유원대학교 생활관", "kind": "학교 홈페이지", "source_url": root, "menu_path": None,
+            "collected_at": row["collected_at"], "label": "유원대학교 생활관 홈페이지"}]
+    return f"생활관(기숙사) 홈페이지는 {root} 입니다. 영동·아산캠퍼스 생활관 공지와 모집·입관 안내가 올라옵니다.", src
 
 
 def _club_list(question: str) -> tuple[str, list[dict]] | None:
@@ -1260,9 +1310,21 @@ def _next_semester(now: datetime) -> str:
     return f"{now.year}학년도 1학기" if now.month <= 2 else f"{now.year}학년도 2학기"
 
 
+def _this_semester(now: datetime) -> str:
+    """지금 학기. 3~8월 → 1학기, 9~12월 → 2학기, 1~2월 → 전년도 2학기"""
+    if now.month <= 2:
+        return f"{now.year - 1}학년도 2학기"
+    return f"{now.year}학년도 {'1' if now.month <= 8 else '2'}학기"
+
+
 def _normalize(question: str) -> str:
     # 11/22: '수강신청 다음 학기 거 언제예요?'에 이미 지난 2학기 수강신청으로 답했다
     question = re.sub(r"(다음|담)\s*학기", _next_semester(_now()), question)
+    # 12/07: '이번학기 기숙사 언제 입관…'에 작년 2학기 입관 안내가 비슷한 점수로 잡혔다
+    question = re.sub(r"(이번|요번|현재)\s*학기", _this_semester(_now()), question)
+    # 12/07: 학교 생활관 사이트는 '생활관'이라고 써서 '기숙사'로 물으면 옛 Q&A·입학 FAQ에 밀렸다
+    if "생활관" not in question:
+        question = question.replace("기숙사", "생활관(기숙사)", 1)
     question = re.sub(r"(?<!\d)3월에?\s*(?=복학)", "1학기 ", question)
     question = re.sub(r"(?<!\d)9월에?\s*(?=복학)", "2학기 ", question)
     for pat, full in _ABBR:
@@ -1288,6 +1350,11 @@ def _aspects(text: str) -> set[str]:
 
 
 def _faq_conflicts(question: str, faq_question: str) -> bool:
+    # 12/07: '1차 신청자가 2차 기간에 신청서 수정할 수 있어?'에 FAQ '1차를 놓치면 2차로 신청해도 되나요?'(수정 얘기 없음)가 나갔다.
+    # 고치기·취소를 묻는데 FAQ에 그런 말이 없으면 FAQ로 답하지 않는다
+    change = r"수정|변경|삭제|취소|정정|바꾸|바꿀|바꿔"
+    if re.search(change, question) and not re.search(change, faq_question):
+        return True
     for group in _DISTINCT:
         asked = {w for w in group if w in question}
         if asked and not asked & {w for w in group if w in faq_question} and any(w in faq_question for w in group):
@@ -1372,6 +1439,12 @@ def ask(question: str, category: str | None = None, campus: str | None = None,
         contest = _contest_list(question, campus, _now(), dept)
         if contest:
             result.update(answer_type="문서", answer=contest[0], sources=contest[1])
+
+    if result["answer_type"] == "근거없음" and answered_by is None:
+        dorm = _dorm_site(question)
+        if dorm:
+            answered_by = "dorm_site"
+            result.update(answer_type="문서", answer=dorm[0], sources=dorm[1])
 
     if result["answer_type"] == "근거없음" and answered_by is None and "동아리" in question and _ALL_CLUBS.search(question):
         clubs = _club_list(question)
