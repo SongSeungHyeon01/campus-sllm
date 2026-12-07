@@ -10,7 +10,9 @@
     {% for v in verdicts %}<option {{ 'selected' if v == verdict }}>{{ v }}</option>{% endfor %}</select>
   <button class="btn primary" type="submit">보기</button>
 </form>
-<div class="cards">{% for v in verdicts %}<div class="card"><div class="k">{{ v }}</div><div class="v">{{ counts.get(v, 0) }}</div></div>{% endfor %}</div>
+<div class="cards">{% for v in verdicts %}<div class="card"><div class="k"><span class="dot v-{{ loop.index }}"></span>{{ v }}</div><div class="v">{{ counts.get(v, 0) }}</div></div>{% endfor %}</div>
+{% set ns = namespace(t=0) %}{% for v in verdicts %}{% set ns.t = ns.t + counts.get(v, 0) %}{% endfor %}
+{% if ns.t %}<div class="ratio" title="판정 비율">{% for v in verdicts %}{% set n = counts.get(v, 0) %}{% if n %}<span class="v-{{ loop.index }}" style="flex:{{ n }}" title="{{ v }} {{ n }}건 ({{ (n * 100 / ns.t)|round|int }}%)"></span>{% endif %}{% endfor %}</div>{% endif %}
 <table>
   <tr><th style="width:26%">질문</th><th>나간 답</th><th style="width:24%">정답 기준</th><th style="width:150px">판정</th></tr>
   {% for r in rows %}

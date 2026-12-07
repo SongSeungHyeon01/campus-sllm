@@ -13,14 +13,14 @@
 </div>
 {% if rows %}
 <table>
-  <tr><th>질문</th><th>받은 답</th><th style="width:180px">학생 의견</th><th style="width:110px">날짜</th><th style="width:90px"></th></tr>
+  <tr><th style="width:22%">질문</th><th style="width:36%">받은 답</th><th>학생 의견</th><th style="width:1%">날짜</th><th style="width:1%"></th></tr>
   {% for r in rows %}
   <tr>
     <td>{{ r.question }}<div class="sub" style="margin:4px 0 0;font-size:13px">{{ r.campus or '-' }} · {{ r.answer_type }}</div></td>
     <td>{{ (r.answer or '')[:160] }}{% if r.corrected_answer %}<div class="sub" style="margin:6px 0 0;font-size:13px">고친 답: {{ r.corrected_answer[:120] }}</div>{% endif %}</td>
-    <td>{{ r.comment or '' }}</td>
-    <td>{{ r.created_at[:10] }}</td>
-    <td><a class="btn" href="/admin/feedback/{{ r.feedback_id }}">{{ '고치기' if status == '대기' else '보기' }}</a></td>
+    <td>{% set c = r.comment or '' %}{% if c|length > 120 %}<details class="more"><summary><span class="short">{{ c[:120] }}…</span><span class="lbl"></span></summary>{{ c }}</details>{% else %}{{ c }}{% endif %}</td>
+    <td class="nowrap">{{ r.created_at[:10] }}</td>
+    <td class="nowrap"><a class="btn" href="/admin/feedback/{{ r.feedback_id }}">{{ '고치기' if status == '대기' else '보기' }}</a></td>
   </tr>
   {% endfor %}
 </table>
