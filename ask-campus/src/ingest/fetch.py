@@ -44,6 +44,35 @@ class Fetcher:
                 time.sleep(2 ** attempt)
         raise AssertionError("unreachable")
 
+    def get_bytes(self, url: str, max_bytes: int) -> bytes | None:
+        """첨부파일을 내려받는다. max_bytes보다 크면 받지 않고 None (같은 요청 간격을 지킨다)."""
+        url = absolute(url)
+        for attempt in range(self.retries + 1):
+            wait = self.delay - (time.monotonic() - self._last)
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                with self.session.get(url, timeout=self.timeout, stream=True) as resp:
+                    resp.raise_for_status()
+                    if int(resp.headers.get("Content-Length") or 0) > max_bytes:
+                        self._last = time.monotonic()
+                        return None
+                    parts, size = [], 0
+                    for part in resp.iter_content(65536):
+                        parts.append(part)
+                        size += len(part)
+                        if size > max_bytes:
+                            self._last = time.monotonic()
+                            return None
+                self._last = time.monotonic()
+                return b"".join(parts)
+            except requests.RequestException:
+                self._last = time.monotonic()
+                if attempt == self.retries:
+                    raise
+                time.sleep(2 ** attempt)
+        raise AssertionError("unreachable")
+
     def _save_raw(self, url: str, html: str) -> None:
         if self.raw_dir is None:
             return

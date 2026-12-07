@@ -126,6 +126,10 @@ def answer(question: str, campus: str | None, now: datetime) -> tuple[str, bool]
         return None
     q = question.replace(" ", "")
     meals = ["중식"] if ("점심" in q or "중식" in q) else ["석식"] if ("저녁" in q or "석식" in q) else ["중식", "석식"]
+    # 12/03 피드백: 앱에서 아산을 골라 두고 '영동 학식'을 물으면 아산 식단이 나왔다. 질문에 캠퍼스 이름이 하나 있으면 그것을 따른다
+    named = [c for c in ("아산", "영동") if c in q]
+    if len(named) == 1:
+        campus = named[0]
     campuses = [campus] if campus in ("아산", "영동") else ["아산", "영동"]
     out, found = [], False
     for d in dates:

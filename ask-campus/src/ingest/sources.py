@@ -1,11 +1,12 @@
 """MVP 수집 대상: 학교 홈페이지 공개 페이지 일부 (FR-014).
 
 공지 게시판(학사·일반·장학), 학사일정, 통학버스(영동·아산, 주말·방학 포함), 동아리현황.
-첨부파일 본문 추출은 MVP 범위에서 뺐다 (게시글 본문만 수집).
+첨부파일(pdf·hwp·hwpx·docx·pptx·xlsx) 본문은 12/06부터 attachments.py가 따로 청크로 만든다.
 """
 import hashlib
 import re
 
+from . import attachments
 from .fetch import BASE_URL, Fetcher
 from .html_utils import clean, cms_content, table_records, text_lines
 from .schema import Chunk, now_kst, pack
@@ -64,9 +65,10 @@ def notices(f: Fetcher, pages: int = 2) -> list[Chunk]:
                 if files:
                     lines.append("첨부파일: " + ", ".join(files))
                 header = f"[{menu.split(' > ')[-1]}] {title} (게시일 {posted or '미상'})"
+                meta = {"campus": "공통", "posted_at": posted, "menu_path": menu}
                 for i, text in enumerate(pack(header, lines or [title])):
-                    out.append(Chunk(_id(url, i), category, title, text, url, now_kst(),
-                                     {"campus": "공통", "posted_at": posted, "menu_path": menu}))
+                    out.append(Chunk(_id(url, i), category, title, text, url, now_kst(), meta))
+                out += attachments.chunks(f, view, url, header, title, category, meta, _id)
     return out
 
 

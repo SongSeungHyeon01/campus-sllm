@@ -10,13 +10,12 @@
 import json
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from src.ingest.login_sources import mask  # noqa: E402
 from src.ingest.people import scrub_corpus  # noqa: E402
-from src.ingest.site_sources import STUDENT_BOARDS, scrub_names  # noqa: E402
+from src.ingest.site_sources import is_student_board, scrub_names  # noqa: E402
 
 FILES = ["chunks.jsonl", "chunks_login.jsonl", "chunks_site.jsonl"]
 
@@ -31,7 +30,7 @@ def main():
         rows = [json.loads(l) for l in path.open(encoding="utf-8") if l.strip()]
         changed = 0
         for r in rows:
-            private = bool(STUDENT_BOARDS.search(urlparse(r.get("source_url", "")).path))
+            private = is_student_board(r.get("source_url", ""))
             for key in ("content", "title"):
                 before = r.get(key) or ""
                 after = scrub_names(mask(before) if private else before, board_list=private)
