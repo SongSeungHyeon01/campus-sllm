@@ -805,6 +805,30 @@ def _not_found_with_contact(question: str) -> str:
     return NOT_FOUND_ANSWER if who is None else f"{NOT_FOUND_ANSWER}\n· 이 내용은 {who}에 문의하면 됩니다."
 
 
+def _grams(text: str) -> set[str]:
+    s = re.sub(r"[^0-9A-Za-z가-힣]", "", text).lower()
+    return {s[i:i + 3] for i in range(len(s) - 2)}
+
+
+_ENDING_GRAMS = set().union(*(_grams(w) for w in (
+    "합니다 됩니다 입니다 있습니다 없습니다 했습니다 같습니다 바랍니다 가능합니다 하시면 하세요 해야 합니다 "
+    "다음과 같습니다 확인하시기 문의하시기").split()))
+
+
+def _cited(question: str, answer: str, used: list[dict]) -> list[dict]:
+    """sLLM이 실제로 가져다 쓴 근거만 남긴다 (출처 표시용).
+    12/07: 'AI 소프트웨어 학과 링크좀'에 답은 '관련링크' 공지만 썼는데, 근거로 같이 넘어간 '(주) 다우기술'
+    (본문 '관련 링크')·'새로운 학과 홈페이지 메인'까지 출처로 나왔다.
+    답에서 질문에 없는 글자 3개 묶음(흔한 말끝 제외)이 각 근거에 몇 개 들어 있는지 세서,
+    3개 이상이거나 가장 많이 겹친 근거의 절반 이상인 것은 남긴다. 확실히 안 쓴 근거만 뺀다는 뜻이다"""
+    target = _grams(answer) - _grams(question) - _ENDING_GRAMS
+    counts = [len(target & _grams(h["document"])) for h in used]
+    best = max(counts, default=0)
+    if best == 0:
+        return used
+    return [h for h, c in zip(used, counts) if c >= 3 or c >= best / 2]
+
+
 def _llm_checked(question: str, contexts: list[str], used: list[dict], now: datetime) -> str:
     """sLLM 답 + 근거에 없는 값이면 근거없음 + 지난 자료면 연도 표시."""
     text = llm.answer(question, contexts, _now_text(now))
@@ -1505,6 +1529,7 @@ def ask(question: str, category: str | None = None, campus: str | None = None,
                 answered_by = "calendar"
             elif config.USE_LLM:
                 text = _llm_checked(question, contexts, used, now)
+                used = _cited(question, text, used)
                 answered_by = "llm"
             else:
                 text = contexts[0][:400]
