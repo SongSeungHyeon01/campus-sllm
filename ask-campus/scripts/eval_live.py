@@ -60,7 +60,9 @@ def grade(item: dict, r: dict) -> str:
     flat = ans.replace("\n", " ")
     if item.get("expect_all"):
         return "PASS" if all(any(e in flat for e in grp) for grp in item["expect_all"]) else "FAIL"
-    return "PASS" if any(e in flat for e in item.get("expect", [])) else "FAIL"
+    if item.get("expect") is None:          # 108문항 일부는 기대값 없이 '문서로 답했는가'만 본다 (model_compare.py와 같음)
+        return "PASS" if typ in ("문서", "FAQ") else "FAIL"
+    return "PASS" if any(e in flat for e in item["expect"]) else "FAIL"
 
 
 def main():
@@ -98,7 +100,7 @@ def main():
         print(f"\n{label}")
         for k, (p, n) in sorted(agg.items(), key=lambda kv: str(kv[0])):
             print(f"  {str(k):<14} {p}/{n}")
-    summary(lambda x: x["source"], "출처별 (맞음/채점)")
+    summary(lambda x: x.get("source", "-"), "출처별 (맞음/채점)")
     summary(lambda x: x["kind"], "종류별")
     per = [x for x in results if x.get("persona")]
     if per:

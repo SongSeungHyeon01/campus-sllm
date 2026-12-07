@@ -10,6 +10,7 @@ import json
 import re
 import time
 import unicodedata
+from collections import Counter
 from contextvars import ContextVar
 from datetime import datetime, timedelta
 
@@ -1052,9 +1053,23 @@ def _ranked_hits(qvec: list[float], where: dict | None, question: str = "") -> l
             official = front[:1] + others[:1] + second + others[1:]
         else:
             official = front + others
-    top = official[:config.CONTEXT_K - 1] + qna[:1]
-    rest = official[config.CONTEXT_K - 1:] + qna[1:]
-    return top + rest           # 앞에서부터 CONTEXT_K개가 sLLM에 넘어감
+    k = config.CONTEXT_K
+    # 12/07 검색 측정(scripts/retrieval_probe.py, dev 172문항): 못 넣은 40건 중 37건이 '찾았는데 근거 자리에서 밀림'.
+    # ① 한 문서의 첨부 조각들이 자리를 다 차지해 마감일이 적힌 본문 조각이 빠졌다 → 근거 자리 안에서는 한 문서 최대 2조각
+    seen: Counter = Counter()
+    capped, deferred = [], []
+    for h in official:
+        doc = re.sub(r"^[^:]{2,12}:\s*", "", h["meta"].get("title", "")).split(" (첨부")[0]
+        if len(capped) < k and seen[doc] >= 2:
+            deferred.append(h)
+            continue
+        seen[doc] += 1
+        capped.append(h)
+    official = capped[:k] + deferred + capped[k:]
+    # ② 셋째 자리를 질문과 상관없는 Q&A('복학신청', 'U1 STAR 질문')가 늘 차지했다 → 셋째 공식 자료보다 점수가 낮으면 넣지 않는다
+    if qna and (len(official) < k or qna[0]["score"] >= official[k - 1]["score"]):
+        return official[:k - 1] + qna[:1] + official[k - 1:] + qna[1:]
+    return official[:k] + qna + official[k:]       # 앞에서부터 CONTEXT_K개가 sLLM에 넘어감
 
 
 _CONTEST_WORDS = ("공모전", "경진대회", "콘테스트", "공모", "해커톤")

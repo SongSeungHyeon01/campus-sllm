@@ -111,6 +111,18 @@ def build_messages(question: str, contexts: list[str], today: str) -> list[dict]
     ]
 
 
+def generate(messages: list[dict], max_new_tokens: int = 160) -> str:
+    """답변 규칙 없이 메시지 그대로 생성한다. 평가 질문 만들기(scripts/retrieval_probe.py)용."""
+    import torch
+    tok, model = _model()
+    ids = tok.apply_chat_template(messages, add_generation_prompt=True, return_tensors="pt",
+                                  enable_thinking=False).to(model.device)
+    with torch.no_grad():
+        out = model.generate(ids, max_new_tokens=max_new_tokens, do_sample=False, repetition_penalty=1.05,
+                             pad_token_id=tok.eos_token_id)
+    return tok.decode(out[0][ids.shape[1]:], skip_special_tokens=True).strip()
+
+
 def answer(question: str, contexts: list[str], today: str) -> str:
     import torch
     tok, model = _model()
