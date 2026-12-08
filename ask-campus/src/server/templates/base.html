@@ -90,7 +90,29 @@
   .empty { color:var(--muted); background:var(--bg-surface); border-radius:20px; padding:32px 24px; }
   .row-actions { display:flex; gap:8px; white-space:nowrap; }
   .row-actions form { margin:0; }
-  @media (max-width:760px) { .layout { flex-direction:column; } nav { width:auto; } main { padding:24px 16px; } }
+  /* 12/08 창 모드: 표 열 너비 합이 화면보다 커서 질문 칸이 한 글자 폭으로 찌그러지고 '처리' 칸이 잘렸다
+     → 표는 최소 폭을 두고 넘치면 가로로 밀어 보게, 첫 칸(질문)은 최소 폭 확보 */
+  main { overflow-x:auto; }
+  table { min-width:720px; }
+  td:first-child:not(:has(input)) { min-width:140px; }
+  @media (max-width:1200px) {
+    nav { width:200px; padding:24px 12px; }
+    main { padding:28px 24px 48px; }
+    th, td { padding:12px 14px; }
+    .row-actions { flex-wrap:wrap; }
+  }
+  /* 좁은 창: 메뉴를 세로 목록 대신 위쪽 가로 줄로 (전에는 메뉴가 첫 화면을 다 차지했다) */
+  @media (max-width:760px) {
+    .layout { flex-direction:column; }
+    nav { width:auto; display:flex; align-items:center; gap:4px; padding:10px 12px; overflow-x:auto; white-space:nowrap;
+          border-bottom:1px solid var(--line); }
+    nav .brand { margin:0 12px 0 4px; font-size:16px; }
+    nav .brand small { display:none; }
+    nav a { height:36px; padding:0 12px; margin:0; flex:none; }
+    nav form { margin:0 0 0 auto; padding:0; border:0; }
+    nav form .btn { width:auto; height:36px; }
+    main { padding:20px 14px 40px; }
+  }
 </style>
 </head>
 <body>

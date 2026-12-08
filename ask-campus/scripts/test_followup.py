@@ -167,3 +167,10 @@ def test_foreign_only_terms_detected():
     from src.server.rag import _FOREIGN
     assert _FOREIGN.search("평균평점 3.5 이상 (TOPIK 4급 이상)")
     assert not _FOREIGN.search("성적장학금 받으려면 평점 몇 점 넘어야 해?")
+
+
+def test_faq_must_cover_what_was_asked():
+    from src.server.rag import _faq_conflicts
+    assert _faq_conflicts("계절학기 기간과 신청 방법을 알려줘.", "계절학기 과목은 어떻게 개설되나요?")
+    assert _faq_conflicts("재수강 조건과 횟수 제한이 있어?", "재수강은 몇 번까지 할 수 있나요?")
+    assert not _faq_conflicts("수업계획서 어떻게 봐?", "수업계획서는 어떻게 확인해요?")
