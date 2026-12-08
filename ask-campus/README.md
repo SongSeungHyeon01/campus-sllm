@@ -11,13 +11,13 @@
 | sLLM 근거 기반 답변 | FR-003, 004 | A.X 4.0 Light 7B (GPU 4bit), 출처·메뉴 경로·원문 링크, 현재 날짜·요일·시각 전달 |
 | 통학버스 시간표 조회 | FR-010 | 질문에 정류장 이름이 있으면 코드가 계산해 답함: 지금 이후 가장 빠른 차·다음 차, 첫차, 막차, 전체 시간. 평일/주말 시간표는 질문 → 오늘 요일 순으로 고름 |
 | 근거 없음 → 답변 대기 자동 등록 | FR-005, 028 | 기준값 미만이거나 sLLM이 "찾을 수 없습니다"라고 하면 등록, 비슷한 질문은 묶어 '같은 질문 수' 증가 |
-| 조교 답변 웹 → FAQ 즉시 반영 | FR-024, 025, 029 | 답변 대기 목록, 답변 작성, 담당 아님, FAQ 목록. 등록 즉시 같은·비슷한 질문에 '학과 조교 답변 · 등록일'로 답함 |
+| 관리자 답변 웹 → FAQ 즉시 반영 | FR-024, 025, 029 | 답변 대기 목록, 답변 작성, 담당 아님, FAQ 목록. 등록 즉시 같은·비슷한 질문에 '관리자 등록 답변 · 등록일'로 답함 (11/21 조교 전달 흐름을 관리자 답변으로 변경) |
 | Android 채팅 앱 | SCR-001 | Kotlin, 질문·답변·출처·원문 보기, 캠퍼스 선택, 서버 주소 설정 |
 
 ## 빠진 것 (MVP 범위 밖)
 
-- 이메일 인증 코드 로그인(FR-033), 중간 관리자 관리(FR-032), 요약 메일(FR-031): 발송 계정이 정해지면 붙입니다. 지금 관리 웹은 **임시 비밀번호 로그인**입니다.
-- 조교 답변 익명 알림(FR-030, FCM), 되묻기(FR-027), 카테고리 칩·추천 질문(FR-006), 마감 일정(FR-020), 설정 화면(SCR-004), 첨부파일 본문 추출, 자동 재수집 스케줄러.
+- 범위에서 제외: 이메일 인증 코드 로그인(FR-033), 중간 관리자 관리(FR-032), 요약 메일(FR-031). 관리 웹은 **임시 비밀번호 로그인**으로 운영합니다.
+- 범위에서 제외: 조교 답변 익명 알림(FR-030, FCM), 마감 일정(FR-020). 되묻기(FR-027), 추천 질문 칩(FR-006), 첨부파일 본문 추출, 매일 자동 재수집은 구현했습니다. 설계와 최종 구현의 차이는 `문서/설계문서/00_최종반영_변경사항.md` 참고.
 - 파인튜닝(FR-017): 원본 모델 + 프롬프트로 동작합니다.
 
 ## 폴더
@@ -26,7 +26,7 @@
 ask-campus/
   src/ingest/   수집기 (fetch.py, html_utils.py, schema.py, sources.py, run.py)
   src/server/   서버 (config, db, index, llm, rag, app, build_index, templates/)
-  scripts/      smoke_test.py(대표 질문), e2e_test.py(조교 답변 흐름 전체)
+  scripts/      smoke_test.py(대표 질문), e2e_test.py(관리자 답변 → FAQ 흐름 전체)
   data/         수집 결과·DB·벡터 인덱스·로그 (git에 올리지 않음)
 android/        Android 앱 (Kotlin)
 ```
@@ -70,7 +70,7 @@ $env:ASK_SECRET = "아무 긴 무작위 문자열"         # 로그인 쿠키 �
 
 ```powershell
 .venv\Scripts\python scripts\smoke_test.py      # 대표 질문 11개: 답변 유형·출처·시간
-.venv\Scripts\python scripts\e2e_test.py        # 조교 답변 흐름 9단계 (ASK_ADMIN_PASSWORD 필요)
+.venv\Scripts\python scripts\e2e_test.py        # 관리자 답변 → FAQ 흐름 9단계 (ASK_ADMIN_PASSWORD 필요)
 .venv\Scripts\python scripts\time_test.py       # 시각을 바꿔 가며 통학버스 질문 10개 (서버를 끄고 실행, GPU 메모리)
 ```
 

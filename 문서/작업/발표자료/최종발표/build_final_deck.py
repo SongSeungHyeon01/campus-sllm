@@ -251,7 +251,7 @@ def grid(s, x, y, w, header, rows, widths, row_h=I(0.62), size=14, hl=None, firs
     for i, row in enumerate(rows):
         yy = y + head_h + i * row_h
         for j, v in enumerate(row):
-            txt(s, xs[j] + I(0.12), yy, xs[j + 1] - xs[j] - I(0.24), row_h, str(v).split("\n"), size=size,
+            txt(s, xs[j] + I(0.12), yy, xs[j + 1] - xs[j] - I(0.24), row_h, str(v).split("\n"), size=size, spacing=0, line=1.05,   # 표 칸은 한 문장을 나눈 것이라 붙여 씀
                 bold=(j == 0 and first_bold) or j == hl, color=ACC if j == hl else (SUB if j == 0 else INK),
                 align=PP_ALIGN.LEFT if j == 0 else PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
         line(s, x, yy + row_h, x + w, yy + row_h, LINE, 0.75)
@@ -264,21 +264,42 @@ def s01_cover(prs, no):
     txt(s, EDGE, I(0.2), I(9), I(0.4), "2026 유원대학교 캡스톤디자인  ·  졸업작품 최종 발표  ·  RAG + sLLM", size=13, color=rgb("DCE4FA"))
     txt(s, MX, I(1.55), I(8.5), I(1.5), BRAND, size=72, bold=True, color=WHITE, name="Title")
     line(s, MX, I(3.25), MX + I(0.9), I(3.25), WHITE, 2)
-    txt(s, MX, I(3.5), I(8), I(1.4), ["학교 정보는 있는데, 못 찾는다", "그래서, 물어보면 근거로 답하는 앱"], size=28, bold=True, color=WHITE)
-    txt(s, MX, I(6.35), I(8), I(0.4), "캡스톤디자인 1조   송승현  ·  이승우", size=14, color=rgb("DCE4FA"))
+    txt(s, MX, I(3.5), I(8), I(1.4), ["흩어진 학교 정보를", "근거와 함께 답하는 질의응답 서비스"], size=28, bold=True, color=WHITE, spacing=0, line=1.2)
+    qr_card(s, MX - I(0.1), I(4.8), I(5.0), I(1.3))
+    txt(s, MX, I(6.5), I(8), I(0.4), "캡스톤디자인 1조   송승현  ·  이승우", size=14, color=rgb("DCE4FA"))
     if MASCOT.exists():
         s.shapes.add_picture(str(MASCOT), *_e(SW - MX - I(3.7), I(1.35), int(I(4.9) * MASCOT_RATIO), I(4.9)))
     return s
 
 
+SITE = "https://askcampus.link"
+QR = PREP / "그림" / "qr_askcampus.png"
+
+
+def qr_card(s, x, y, w, h):
+    """12/09: 첫 장 · 마지막 장의 접속 카드 (QR + 주소). 카드 · QR · 주소를 누르면 사이트가 열린다."""
+    card = rect(s, x, y, w, h, fill=WHITE, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
+    card.click_action.hyperlink.address = SITE
+    pad = I(0.12)
+    q = h - 2 * pad
+    if QR.exists():
+        pic = s.shapes.add_picture(str(QR), *_e(x + pad, y + pad, q, q))
+        pic.click_action.hyperlink.address = SITE
+    tx = x + pad + q + I(0.3)
+    txt(s, tx, y + h * 0.18, w - (tx - x) - pad, I(0.4), "지금 눌러 보기", size=14, color=SUB)
+    t = txt(s, tx, y + h * 0.48, w - (tx - x) - pad, I(0.5), "askcampus.link", size=22, bold=True, color=INK)
+    t.click_action.hyperlink.address = SITE
+    return card
+
+
 def s02_hook(prs, no):
     s = new(prs)
-    frame(s, "01 배경  ·  공감 질문", no, "유원대학교 홈페이지 · AI소프트웨어학과 · 생활관 사이트 · 학사공지 화면 (12/08 캡처)  ·  사이트 수는 수집 대상 기준 (학교 1 + 학과·대학원 31 + 부속기관 10 + 생활관 1)")
+    frame(s, "01 배경  ·  공감 질문", no, "유원대학교 홈페이지 · AI소프트웨어학과 · 생활관 사이트 · 학사공지 화면")
     title(s, ["학교 홈페이지에서 원하는 정보, ", ("몇 번 만에", True), " 찾으셨나요?"])
     slot(s, MX, I(2.05), I(6.9), I(4.2), "학교 · 학과 · 생활관 사이트 캡처", FIG / "s03_sites.png")
     x = MX + I(7.4)
-    steps = [("사이트가 40곳이 넘는다", "학교 홈페이지 · 학과 31곳 · 부속기관 10곳 · 생활관"), ("들어가면 팝업부터", "학교·학과 홈페이지 첫 화면"),
-             ("사이트마다 메뉴가 다르다", "같은 종류의 정보도 놓인 곳이 제각각"), ("답은 첨부 파일 안", "공지 본문 대신 PDF · HWP 안에")]
+    steps = [("40곳 이상의 사이트에 분산", "학교 홈페이지 · 학과 31곳 · 부속기관 10곳 · 생활관"), ("진입 시 팝업 노출", "학교 · 학과 홈페이지 첫 화면"),
+             ("사이트마다 메뉴 구조가 상이", "동일한 유형의 정보도 위치가 제각각"), ("핵심 내용은 첨부 파일 안", "공지 본문이 아닌 PDF · HWP에 수록")]
     for i, (t, d) in enumerate(steps):
         yy = I(2.1) + i * I(0.98)
         circle(s, x, yy, I(0.55), str(i + 1), size=15)
@@ -286,53 +307,69 @@ def s02_hook(prs, no):
             line(s, x + I(0.275), yy + I(0.55), x + I(0.275), yy + I(0.98), LINE, 1.5)
         txt(s, x + I(0.8), yy + I(0.02), I(4.4), I(0.4), t, size=16, bold=True)
         txt(s, x + I(0.8), yy + I(0.4), I(4.4), I(0.4), d, size=12, color=SUB)
-    txt(s, MX, I(6.4), FULL, I(0.45), [[("정보가 없는 게 아니라, ", {}), ("흩어져 있어서 못 찾는다", {"color": ACC})]], size=18, bold=True, align=PP_ALIGN.CENTER)
+    txt(s, MX, I(6.4), FULL, I(0.45), [[("문제는 정보의 부재가 아니라 ", {}), ("정보의 분산", {"color": ACC})]], size=18, bold=True, align=PP_ALIGN.CENTER)
     return s
 
 
 def s03_problem(prs, no):
     s = new(prs)
-    frame(s, "01 배경  ·  원인과 기존 방법의 한계", no, "1차 사전 설문 9명 (9/15~16, 모두 아산캠퍼스라 방향 참고용)  ·  README 비교표")
-    title(s, [("정보는 흩어져 있고", True), ", 검색은 단어가 맞아야 나온다"])
-    rows = [["우리 학교 최신 자료", "흩어져 있음", "모름", "매일 모아\n한곳에서 검색"],
-            ["말로 묻기", "단어가 맞아야 함", "됨", "됨"],
-            ["출처 · 원문 확인", "됨", "안 됨", "출처 · 원문 ·\n메뉴 위치"],
-            ["모를 때", "결과 없음", "지어낼 수 있음", "\"찾을 수 없습니다\"\n+ 관리자에게"],
-            ["질문이 외부로", "—", "나감", "안 나감"]]
+    frame(s, "01 배경  ·  원인과 기존 방법의 한계", no, "사전 설문 9명 (아산캠퍼스)")
+    title(s, [("정보는 분산되어 있고", True), ", 검색은 키워드 일치에 의존한다"])
+    rows = [["학교 최신 자료", "여러 사이트에 분산", "미보유", "매일 수집해\n통합 검색"],
+            ["자연어 질의", "키워드 일치 필요", "가능", "가능"],
+            ["출처 · 원문 확인", "가능", "불가", "출처 · 원문 ·\n메뉴 위치 제시"],
+            ["근거가 없을 때", "결과 없음", "환각 가능성", "답변 보류\n+ 관리자 전달"],
+            ["질문의 외부 전송", "—", "있음", "없음"]]
     tw = I(7.6)
     grid(s, MX, I(2.0), tw, ["", "학교 포털 검색", "범용 AI", BRAND], rows, [2.2, 1.9, 1.7, 2.4], row_h=I(0.66), size=13, hl=3)
     x = MX + tw + I(0.35)
     w = SW - MX - x
     # 12/08: 구글폼 '응답 → 요약' 화면의 Q2·Q4 원형 그래프 캡처를 합친 그림
     slot(s, x, I(1.9), w, I(3.75), "구글폼 응답 그래프 캡처\n(사전 설문 결과 화면)", FIG / "survey_graph.png")
-    txt(s, x, I(5.75), w, I(0.9), [[("사전 설문 9명  ", {"bold": True, "color": ACC})], "7명 \"포털 검색 · 메뉴가 불편\"", "8명 \"이런 앱을 쓰겠다\""],
+    txt(s, x, I(5.75), w, I(0.9), [[("사전 설문 9명  ", {"bold": True, "color": ACC})], "7명 검색 · 메뉴 이용 불편", "8명 사용 의향 있음"], spacing=2, line=1.1,
         size=13, color=INK)
     return s
 
 
 def s04_scope(prs, no):
     s = new(prs)
-    frame(s, "01 배경  ·  목표와 범위", no, "요구사항 정의서 v1.11 기능 33개 기준 구현 13 · 일부 13 (12/08 재집계, 진행보고서 4차 8.4절에서 FR-014·015·006 갱신)")
-    title(s, ["모르면 모른다고 하고, ", ("사람이 단 답이 다시 근거", True), "가 된다"])
+    frame(s, "01 배경  ·  목표와 범위", no, "요구사항 정의서 v1.11")
+    title(s, ["근거 없는 답은 하지 않고, ", ("관리자 답변이 다시 근거", True), "가 된다"])
     txt(s, MX, I(1.95), I(6), I(0.35), "목표", size=13, color=MUTE)
-    numlist(s, MX, I(2.4), I(6.3), [("01", "근거로 답한다", "학교 자료에서 찾은 문장으로만 답하고, 출처와 원문을 붙인다"),
-                                    ("02", "모르면 모른다고 한다", "근거가 없으면 \"찾을 수 없습니다\"와 문의처를 안내한다"),
-                                    ("03", "사람의 답이 다시 근거가 된다", "답 못 한 질문은 관리자에게 모이고, 등록한 답은 바로 FAQ가 된다")], gap=I(1.08))
+    numlist(s, MX, I(2.4), I(6.3), [("01", "근거 기반 답변", "학교 자료에서 찾은 근거로만 답하고, 출처와 원문을 제시"),
+                                    ("02", "근거 부재 시 답변 보류", "추측하지 않고 \"찾을 수 없습니다\"와 담당 부서를 안내"),
+                                    ("03", "관리자 답변의 지식화", "미응답 질문에 관리자가 답하면 즉시 FAQ로 반영")], gap=I(1.08))
     x = MX + I(7.0)
     line(s, x - I(0.35), I(2.0), x - I(0.35), I(5.5), LINE, 1)
-    txt(s, x, I(1.95), I(5), I(0.35), "그래서 만든 것", size=13, color=MUTE)
-    items = ["근거 · 출처 · 원문 보기가 붙는 답변", "버스 · 학식 · 학사일정 · 환불은 코드가 계산", "정류장 · 학과가 빠지면 되묻기",
-             "답 못 한 질문 → 관리 웹 → FAQ", "학교 자료를 매일 자동 수집 (첨부 · 그림 글자 포함)"]
+    txt(s, x, I(1.95), I(5), I(0.35), "구현 기능", size=13, color=MUTE)
+    items = ["출처 · 원문 링크를 포함한 답변", "통학버스 · 학식 · 학사일정 · 환불의 규칙 기반 계산", "필수 정보 누락 시 재질문",
+             "미응답 질문 → 관리 웹 → FAQ 반영", "학교 자료 일일 자동 수집 (첨부 파일 · OCR 포함)"]
     for i, t in enumerate(items):
         yy = I(2.42) + i * I(0.62)
         txt(s, x, yy, I(0.4), I(0.4), "✓", size=16, bold=True, color=ACC)
         txt(s, x + I(0.45), yy + I(0.02), SW - MX - x - I(0.45), I(0.4), t, size=15, bold=True)
-    callout(s, MX, I(5.8), FULL, I(0.75), [[("범위 밖으로 둔 것  ", {"bold": True, "color": ACC}),
+    callout(s, MX, I(5.8), FULL, I(0.75), [[("제외 범위  ", {"bold": True, "color": ACC}),
                                             ("대화 기록 · 마감 일정 화면 · 관심 일정 알림 · 요약 메일 · 이메일 인증 로그인", {})]], size=14)
     return s
 
 
 # ---------- 02 시연 (5) ----------
+
+def s_chatbot(prs, no):
+    """12/08 추가: 학교 챗봇(U&I)과 무엇이 다른가. 학교 챗봇 쪽은 첫 화면 안내 문구와 주소로 확인한 사실만 씀."""
+    s = new(prs)
+    frame(s, "01 배경  ·  학교 챗봇과의 차이", no, "유원대학교 대표 홈페이지 챗봇 U&I 첫 화면 (u1chat.factchat.bot)")
+    title(s, ["기존 학교 챗봇 U&I와의 ", ("차이", True)])
+    slot(s, MX, I(1.85), I(2.75), I(4.95), "학교 챗봇 U&I 첫 화면", FIG / "s05_school_chatbot.png")
+    rows = [["운영 방식", "외부 업체 챗봇 플랫폼\n(팩트챗)", "자체 구축한 검색 · 모델을\n자체 서버에서 구동"],
+            ["지식 출처", "\"관련 기관의 공시 자료\"\n(챗봇 안내 문구)", "홈페이지 공지 · 첨부 · 학과 사이트 ·\n통학버스 · 학식, 매일 갱신"],
+            ["질문 처리 위치", "외부 업체 서버", "자체 서버 (외부 전송 없음)"],
+            ["답변 검증", "참고용으로 안내\n(담당 부서 확인 권고)", "근거 공지 · 원문 링크 제시,\n미응답은 관리자 답변 → FAQ"],
+            ["이용 절차", "보안 인증(사람 확인) 후 질문", "인증 없이 즉시 질문"]]
+    gx = MX + I(3.15)
+    grid(s, gx, I(1.9), SW - MX - gx, ["", "학교 챗봇 U&I", BRAND], rows, [2.0, 3.4, 4.2], row_h=I(0.82), size=13, hl=2, head_h=I(0.55))
+    return s
+
 
 BOOKMARKS = [("버스", 15700), ("출처", 21100), ("되묻기", 26500), ("모름", 31900), ("관리자", 37300), ("FAQ", 42700)]
 
@@ -354,8 +391,8 @@ def movie_options(s, mv):
 
 def s05_demo(prs, no):
     s = new(prs)
-    frame(s, "02 시연  ·  학생 한 명의 하루", no, "시연 영상 장면 · 시각은 시연_촬영계획.md  ·  12/08 실제 서버 화면, 실제 학생 정보 없음")
-    title(s, ["말 대신 ", ("실제 화면", True), "으로 보여 드립니다"])
+    frame(s, "02 시연  ·  주요 시나리오", no, "실제 서버 화면")
+    title(s, [("실제 서비스 화면", True), "으로 보는 주요 기능"])
     if VIDEO.exists():
         vw, vh = I(7.6), int(I(7.6) * 9 / 16)
         mv = s.shapes.add_movie(str(VIDEO), *_e(MX, I(2.0), vw, vh), poster_frame_image=str(FIG / "video_poster.png"), mime_type="video/mp4")
@@ -365,11 +402,11 @@ def s05_demo(prs, no):
         slot(s, MX, I(2.0), I(7.6), I(4.45), "시연 영상 (장면별 자막 포함)")
     x = MX + I(8.0)
     # 12/08: 영상 장면 번호(8개)와 이 목록 번호(4개)가 달라 헷갈렸다 → 번호 대신 영상에서 그 장면이 나오는 시각
-    txt(s, x, I(2.0), I(4.5), I(0.35), "영상에서 볼 장면 (나오는 시각)", size=13, color=MUTE)
-    numlist(s, x, I(2.45), SW - MX - x, [("0:15", "\"두정역 다음 통학버스?\"", "코드가 지금 시각으로 다음 차를 계산"),
-                                         ("0:20", "\"계절학기 환불 기준?\"", "근거 · 출처 · 원문 보기"),
-                                         ("0:26", "정류장 없이 버스를 물으면", "어느 정류장인지 되묻기"),
-                                         ("0:31", "자료에 없는 질문", "모른다 → 관리자 답 → 같은 질문에 FAQ")], gap=I(1.0), num_size=18)
+    txt(s, x, I(2.0), I(4.5), I(0.35), "주요 장면 (재생 시각)", size=13, color=MUTE)
+    numlist(s, x, I(2.45), SW - MX - x, [("0:15", "\"두정역 다음 통학버스?\"", "현재 시각 기준 다음 차편을 코드로 계산"),
+                                         ("0:20", "\"계절학기 환불 기준?\"", "근거 · 출처 · 원문 링크 제시"),
+                                         ("0:26", "정류장 없이 질문한 경우", "정류장을 재질문"),
+                                         ("0:31", "자료에 없는 질문", "답변 보류 → 관리자 답변 → FAQ로 응답")], gap=I(1.0), num_size=18)
     return s
 
 
@@ -416,10 +453,10 @@ def bar_chart(s, x, y, w, h, cats, vals, fmt, color, vmin=None, vmax=None):
 
 def s06_process(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  작업 순환", no, "오류보고서 폴더 상태 줄 (12/08)  ·  GitHub 머지된 PR #1~#34 (12/08)  ·  진행보고서 1~6차")
-    title(s, ["고친 것은 ", ("숫자로 확인되기 전", True), "에는 반영하지 않았다"])
-    nodes = [("설계 문서", "바뀌면 수정 내역 기록", I(2.85), I(2.0)), ("브랜치 → PR", "합치기 전 개인정보 검사", I(5.25), I(3.3)),
-             ("같은 질문으로 측정", "검색 측정 · 108문항", I(2.85), I(4.6)), ("오류 보고서", "증상 → 원인 → 해결 → 재발 방지", I(0.45), I(3.3))]
+    frame(s, "03 구현  ·  개발 프로세스", no, "오류 보고서 · GitHub PR 기록")
+    title(s, ["모든 수정은 ", ("정량 검증", True), "을 거쳐 반영했다"])
+    nodes = [("설계 문서", "변경 이력 관리", I(2.85), I(2.0)), ("브랜치 → PR", "병합 전 개인정보 검사", I(5.25), I(3.3)),
+             ("동일 평가셋으로 측정", "검색 평가 · 108문항", I(2.85), I(4.6)), ("오류 보고서", "증상 → 원인 → 해결 → 재발 방지", I(0.45), I(3.3))]
     w, h = I(2.6), I(1.0)
     for i, (t, d, x, y) in enumerate(nodes):
         rect(s, MX + x - I(0.45), y, w, h, fill=ACC if i == 2 else WHITE, line=ACC, lw=1.5, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.15)
@@ -431,27 +468,24 @@ def s06_process(prs, no):
     line(s, ax + I(6.55), I(4.35), ax + I(5.45), I(5.05), ACC, 1.5, True)
     line(s, ax + I(2.85), I(5.05), ax + I(1.75), I(4.35), ACC, 1.5, True)
     line(s, ax + I(1.75), I(3.25), ax + I(2.85), I(2.5), ACC, 1.5, True)
-    txt(s, ax + I(2.85), I(3.55), I(2.6), I(0.5), "좋아지면 반영\n문제면 기록", size=12, color=SUB, align=PP_ALIGN.CENTER)
+    txt(s, ax + I(2.85), I(3.55), I(2.6), I(0.5), "개선 시 반영\n문제 시 기록", size=12, color=SUB, align=PP_ALIGN.CENTER)
     x = MX + I(7.9)
     line(s, x - I(0.3), I(1.95), x - I(0.3), I(5.45), LINE, 1)
     w = SW - MX - x
-    txt(s, x, I(1.9), w, I(0.35), [[("오류 보고서 17건", {"bold": True}), ("  해결 13 · 우회 4", {"color": SUB})]], size=13)
-    bar_chart(s, x, I(2.2), w, I(1.45), ["답변 품질", "수집", "개발 환경 · 도구"], [9, 2, 6], "{:.0f}건", ACC)
-    txt(s, x, I(3.75), w, I(0.35), [[("기록 → 수정 → 재측정 예", {"bold": True}), ("  검색 일치율", {"color": SUB})]], size=13)
-    bar_chart(s, x, I(4.05), w, I(1.35), ["설정 전", "설정 후"], [0.976, 0.995], "{:.3f}", ACC, vmin=0.9, vmax=1.0)
-    txt(s, x, I(5.38), w, I(0.3), "질문 409개 · 정확한 계산과 비교 · 가로축 0.9부터", size=10, color=MUTE)
-    callout(s, MX, I(5.75), FULL, I(1.05), [[("기록이 다시 쓰인 예  ", {"bold": True, "color": ACC}),
-                                             ("학생이 쓰는 게시판 글(학번·이름 포함)이 수집에 섞인 일을 기록 → 다음 날 그 기록으로 '빼지 말고 가려서 수집'", {})],
-                                            [("PR 34개  ", {"bold": True, "color": ACC}), ("모든 변경에 커밋 기록과 PR 설명(무엇을 · 왜)이 남아 있음", {})],
+    txt(s, x, I(2.1), w, I(0.4), [[("오류 보고서 17건", {"bold": True})], ], size=16)
+    bar_chart(s, x, I(2.6), w, I(2.6), ["답변 품질", "수집", "개발 환경 · 도구"], [9, 2, 6], "{:.0f}건", ACC)
+    callout(s, MX, I(5.75), FULL, I(1.05), [[("기록 활용 사례  ", {"bold": True, "color": ACC}),
+                                             ("학생 게시판 글의 수집 문제를 기록 → 이튿날 이를 근거로 '제외' 대신 '이름 · 학번 마스킹 후 수집'으로 개선", {})],
+                                            [("PR  ", {"bold": True, "color": ACC}), ("모든 변경에 변경 내용과 사유를 기록", {})],
                                             [("역할  ", {"bold": True, "color": ACC}),
-                                             ("송승현(조장) RAG · 데이터 · 파인튜닝   ·   이승우(조원) 앱 · UI · 문서 · 테스트   →  변경은 서로 PR로 확인", {})]],
+                                             ("송승현(조장) RAG · 데이터 · 파인튜닝   ·   이승우(조원) 앱 · UI · 문서 · 테스트   →  상호 PR 검토", {})]],
             size=12.5)
     return s
 
 
 def s07_timeline(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  진행보고서로 본 13주", no, "진행보고서 1차 10/10 · 2차 11/03 · 3차 11/10 · 4차 11/24 · 5차 11/25 · 6차 12/07 (각 보고서 첫 요약 절)")
+    frame(s, "03 구현  ·  진행보고서로 본 13주", no, "진행보고서 1차 10/10 · 2차 11/03 · 3차 11/10 · 4차 11/24 · 5차 11/25 · 6차 12/07 (각 보고서 첫 요약 절)")
     title(s, ["진행보고서 6번, ", ("보고서마다 방향을 하나씩", True), " 바꿨다"])
     pts = [("10/10", "학과 조교를\n답변 담당자로,\n채팅 화면 중심"), ("11/03", "MVP 동작,\n버스 시간은 코드가 계산"),
            ("11/10", "108문항 질문셋으로\n측정 시작"), ("11/24", "모델 13개 비교 →\nA.X 4.0 Light,\n관리자 답변 흐름"),
@@ -472,29 +506,29 @@ def s07_timeline(prs, no):
 
 def s08_data(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  데이터", no, "DB 검색 조각 14,312개 (12/08 색인)  ·  README 수집 범위  ·  진행보고서 6차 5절  ·  PR #32 (장학공지 학년도 수집)")
-    title(s, [("학교 공개 자료만", True), " 모으고, 매일 다시 모은다"])
+    frame(s, "03 구현  ·  데이터", no, "README 수집 범위")
+    title(s, [("학교 공개 자료만", True), " 수집하고, 매일 갱신한다"])
     numlist(s, MX, I(2.1), I(7.2), [("01", "홈페이지", "메뉴 · 공지(학사·일반·장학) · 학사일정 · 통학버스 · 동아리"),
                                     ("02", "학과 · 대학원 · 부속기관 · 생활관", "학과 사이트, 입학안내 · 취창업지원센터 등 10곳, 생활관 규정 · 공지"),
                                     ("03", "첨부파일 본문", "PDF · HWP · DOCX · XLSX, 그림만 있는 파일은 글자 인식(OCR)"),
-                                    ("04", "학교 FAQ · Q&A", "로그인 게시판, 글쓴이 정보는 저장하지 않음")], gap=I(0.92), num_size=22)
+                                    ("04", "학교 FAQ · Q&A", "로그인 게시판, 작성자 정보 미저장")], gap=I(0.92), num_size=22)
     x = MX + I(7.9)
     line(s, x - I(0.35), I(2.1), x - I(0.35), I(5.5), LINE, 1)
-    bignum(s, x, I(2.05), I(4.4), "14,312", "", ["검색에 쓰는 조각 (12/08)"], size=50)
+    bignum(s, x, I(2.05), I(4.4), "14,312", "", ["검색용 문서 청크"], size=50)
     bignum(s, x, I(3.85), I(4.4), "31", "곳", ["학과 · 대학원 사이트"], size=50)
-    callout(s, MX, I(5.95), FULL, I(0.7), [[("매일 04:00 전체 재수집 · 답마다 수집일 표시  ", {"bold": True, "color": ACC}),
-                                            ("빼는 것: 글쓴이 이름, 개인 사정 글, 이름 · 생년월일이 든 첨부", {})]], size=14)
+    callout(s, MX, I(5.95), FULL, I(0.7), [[("매일 새벽 전체 재수집 · 답변마다 수집일 표시  ", {"bold": True, "color": ACC}),
+                                            ("개인정보 포함 영역은 수집 제외", {})]], size=14)
     return s
 
 
 def s09_pipeline(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  답변 구조", no, "README 답변 과정  ·  노란 칸 = 그 단계를 만들게 한 저희 오류 기록의 날짜와 내용 (오류보고서/INDEX.md)")
-    title(s, ["모르면 지어내지 않도록, ", ("7단계로 거른다", True)])
-    steps = [("되묻기", "정류장 · 학과가\n빠진 질문", "10-12 버스"), ("FAQ", "관리자가 등록한\n같은 질문", "10-12 FAQ 저장\n12-07 FAQ 연결"),
-             ("코드 계산", "버스 · 학식 ·\n학사일정 · 환불", "10-12 버스\n12-07 계절 환불"), ("검색", "질문-자료 유사도\n0.55 미만은 답 안 함", "10-12 기준값\n12-08 검색 폭"),
-             ("sLLM", "근거 3개만\n읽고 답을 씀", "10-12 GPU · 오답"), ("숫자 검사", "근거에 없는\n숫자 · 날짜 버림", "11-10 답 정리\n12-07 금액 비교"),
-             ("출처", "답에 쓴 근거만\n출처로", "12-07 출처")]
+    frame(s, "03 구현  ·  답변 구조", no, "README 답변 과정  ·  노란 칸 = 해당 단계의 도입 계기")
+    title(s, [("환각을 막는", True), " 7단계 답변 파이프라인"])
+    steps = [("재질문", "정류장 · 학과\n누락 질문", "정류장 누락 시\n부정확한 답변"), ("FAQ", "관리자 등록\n동일 질문", "동일 질문\n반복 유입"),
+             ("코드 계산", "버스 · 학식 ·\n학사일정 · 환불", "모델의 시간\n계산 오류"), ("검색", "유사도가 기준 미만이면\n답변 보류", "근거 없는\n환각 답변"),
+             ("sLLM", "상위 근거 3개로\n답변 생성", "8GB GPU\n자원 제약"), ("수치 검증", "근거 밖 수치 ·\n날짜 제거", "근거에 없는\n금액 생성"),
+             ("출처", "인용한 근거만\n출처 표기", "미인용 문서의\n출처 표기")]
     n = len(steps)
     w = FULL / n
     y = I(2.15)
@@ -503,15 +537,15 @@ def s09_pipeline(prs, no):
         cx = MX + i * w + w / 2
         circle(s, cx - I(0.32), y, I(0.64), str(i + 1), filled=(i == 4), size=16)
         txt(s, MX + i * w, y + I(0.78), w, I(0.4), t, size=16, bold=True, color=ACC if i == 4 else INK, align=PP_ALIGN.CENTER)
-        txt(s, MX + i * w, y + I(1.2), w, I(0.7), d.split("\n"), size=11.5, color=SUB, align=PP_ALIGN.CENTER)
+        txt(s, MX + i * w, y + I(1.2), w, I(0.7), d.split("\n"), size=11.5, color=SUB, align=PP_ALIGN.CENTER, spacing=0)
         rect(s, MX + i * w + I(0.1), y + I(1.95), w - I(0.2), I(0.62), fill=rgb("FFF6D8"), shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
-        txt(s, MX + i * w + I(0.1), y + I(1.95), w - I(0.2), I(0.62), rep.split("\n"), size=10, color=INK, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+        txt(s, MX + i * w + I(0.1), y + I(1.95), w - I(0.2), I(0.62), rep.split("\n"), size=10.5, color=INK, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, spacing=0)
     half = (FULL - I(0.3)) / 2
-    callout(s, MX, I(5.05), half, I(1.4), [[("AI가 하는 일  ", {"bold": True, "color": ACC}), ("⑤ 근거를 읽고 문장 쓰기만", {})],
+    callout(s, MX, I(5.05), half, I(1.4), [[("AI가 하는 일  ", {"bold": True, "color": ACC}), ("⑤ 근거 기반 문장 생성", {})],
                                            [("코드가 하는 일  ", {"bold": True, "color": ACC}), ("계산 · 판정 · 검사 (나머지 6단계)", {})],
-                                           [("기준값 0.55  ", {"bold": True, "color": ACC}), ("108문항으로 0.60 · 0.55 · 0.50을 비교해 정함", {})]], size=13)
-    callout(s, MX + half + I(0.3), I(5.05), half, I(1.4), [[("근거가 없으면  ", {"bold": True, "color": ACC})],
-                                                         "\"찾을 수 없습니다\" + 문의처 → 답변 대기", "→ 관리자가 답 → 다음부터 ② FAQ로 답"], size=14)
+                                           [("검색 기준  ", {"bold": True, "color": ACC}), ("평가셋으로 임곗값을 비교해 결정", {})]], size=13)
+    callout(s, MX + half + I(0.3), I(5.05), half, I(1.4), [[("근거 부재 시  ", {"bold": True, "color": ACC})],
+                                                         "\"찾을 수 없습니다\" + 문의처 → 답변 대기", "→ 관리자 답변 → 이후 ② FAQ로 응답"], size=14)
     return s
 
 
@@ -536,18 +570,18 @@ def failure(s, cells, result_big, result_label, report=None):
 
 def s10_fail_bus(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  실패 사례 ①  ·  오류 보고서 2026-10-12", no, "오류보고서/2026-10-12_bus-next-departure-wrong.md  ·  scripts/time_test.py")
-    title(s, ["버스 시간처럼 답이 정해진 계산은 ", ("코드가", True), " 한다"], sub="저희 오류 보고서 17건 중 첫 번째 (10/12) · \"가장 빠른 버스를 틀리게 답한 문제\"")
-    failure(s, [["월요일 07:37 \"두정역 가장 빠른 버스\"", "08:00이 아니라 10:15라고 답함"],
-                ["시간표가 5조각, 08:00 조각이 4위로 빠짐", "모델이 현재 시각을 모름", "표와 시각을 다 줘도 2B 모델이 '지금 이후 가장 가까운 시간'을 못 고름"],
-                ["정류장 이름이 있으면 코드가 시간표에서 계산", "평일 · 주말 · 방학 표 고르기", "모든 답에 현재 날짜 · 요일 · 시각 전달"]],
-            "10/10", ["시각을 바꿔 가며 만든 시험", "모델을 안 써서 0.1초 안에 답"], FIG / "s10_report_short.png")
+    frame(s, "03 구현  ·  실패 사례", no, "오류 보고서 · 시간 계산 시험")
+    title(s, ["결정적 계산은 모델이 아닌 ", ("코드", True), "로 처리한다"], sub="첫 번째 오류 보고서 · \"최단 버스 시각 오답\"")
+    failure(s, [["월요일 07:37 \"두정역 가장 빠른 버스\"", "08:00이 아닌 10:15로 오답"],
+                ["시간표가 여러 청크로 분할되어 08:00 청크가 검색에서 누락", "모델에 현재 시각 정보 부재", "전체 표와 시각을 제공해도 소형 모델은 최근접 시각 선택 실패"],
+                ["정류장 인식 시 코드가 시간표에서 직접 계산", "평일 · 주말 · 방학 시간표 자동 선택", "모든 답변에 현재 날짜 · 요일 · 시각 제공"]],
+            "전부 통과", ["시각별 시나리오 테스트", "모델 호출 없이 즉시 응답"], FIG / "s10_report_short.png")
     return s
 
 
 def s11_fail_pdf(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  실패 사례 ②  ·  오류 보고서 2026-12-07", no, "오류보고서/2026-12-07_attachment-questions-not-answered.md  ·  PR #18~#22  ·  진행보고서 6차 7-3절")
+    frame(s, "03 구현  ·  실패 사례 ②  ·  오류 보고서 2026-12-07", no, "오류보고서/2026-12-07_attachment-questions-not-answered.md  ·  PR #18~#22  ·  진행보고서 6차 7-3절")
     title(s, ["PDF를 못 읽은 게 아니라, ", ("근거를 고르는 과정", True), "이 틀렸다"], sub="오류 보고서 (12/07) · \"첨부 PDF에 있는 내용을 물으면 찾을 수 없다고 답한 문제\"")
     failure(s, [["\"이번 학기 기숙사 언제 입관?\"", "답: \"찾을 수 없습니다\"", "입관일은 첨부 PDF에 있었음"],
                 ["글자는 제대로 뽑혀 있었음", "결함 7종: '기숙사' ≠ '생활관', 재게시본을 새 판으로 착각, 같은 본문이 근거 자리 차지 등"],
@@ -558,36 +592,35 @@ def s11_fail_pdf(prs, no):
 
 def s12_measure(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  측정 결과", no, "sLLM_모델비교.md (11/17, 108문항)  ·  scripts/retrieval_probe.py test 129문항 (12/08)  ·  평가 질문은 개발자가 만듦")
-    title(s, ["고칠 때마다 ", ("같은 질문으로 다시", True), " 쟀다"])
+    frame(s, "03 구현  ·  성능 평가", no, "모델 비교 기록 · 검색 평가 (검증용 질문)  ·  평가셋은 팀 자체 제작")
+    title(s, ["수정마다 ", ("동일 평가셋으로 재측정", True), "했다"])
     half = FULL / 2
-    bignum(s, MX, I(2.1), half - I(0.4), "62", " / 63", ["답변 모델 A.X 4.0 Light — 답 있는 질문 정답", "허깅페이스에서 고른 한국어 모델 13개 중 공동 1위 · 가장 빠름"],
+    bignum(s, MX, I(2.1), half - I(0.4), "62", " / 63", ["답변 모델 A.X 4.0 Light", "한국어 모델 13종 비교 · 공동 1위 중 최고 속도"],
            size=64, align=PP_ALIGN.CENTER)
     line(s, MX + half, I(2.15), MX + half, I(4.4), LINE, 1)
-    bignum(s, MX + half + I(0.4), I(2.1), half - I(0.4), "112", " / 129", ["검색 — 정답 근거가 근거 3개 안에", "고치는 데 보지 않은 확인용 질문 (12/08)"],
+    bignum(s, MX + half + I(0.4), I(2.1), half - I(0.4), "112", " / 129", ["검색 — 정답 근거 검색 성공", "개발에 쓰지 않은 검증용 질문 기준"],
            size=64, align=PP_ALIGN.CENTER)
-    callout(s, MX, I(4.85), FULL, I(1.75), [[("맞습니다, 평가 질문은 모두 저희가 만들었습니다", {"bold": True, "color": ACC})],
-                                           "→ 검색 측정 질문 301개는 모델에게 자료 조각을 주고 질문을 만들게 해(메타 프롬프팅), 정답이 원문에 그대로 있는 것만 남김",
-                                           "→ 108문항은 고치면서 계속 본 질문이라 점수가 높게 나옴(83/84) → 대표 숫자는 한 번도 안 본 확인용 질문 결과로"], size=14)
+    callout(s, MX, I(4.95), FULL, I(1.35), [[("평가 질문 생성  ", {"bold": True, "color": ACC}), ("학교 자료 청크로부터 질문을 자동 생성 (메타 프롬프팅)", {})],
+                                           [("대표 지표  ", {"bold": True, "color": ACC}), ("개발 과정에 노출되지 않은 검증용 질문 기준", {})]], size=15)
     return s
 
 
 def s13_dropped(prs, no):
     s = new(prs)
-    frame(s, "03 만든 방식  ·  해 보고 접은 것", no, "파인튜닝_과정_기록.md 4-B (PR #31, 12/08)  ·  리랭커_정리.md (bge-reranker-v2-m3)")
-    title(s, ["해 봤지만, 기준에 못 미친 것은 ", ("넣지 않았다", True)])
-    txt(s, MX, I(1.85), FULL, I(0.4), [[("반영 기준  ", {"bold": True, "color": ACC}), ("정답이 늘 것  ·  느려지지 않을 것", {"bold": True})]], size=16, align=PP_ALIGN.CENTER)
+    frame(s, "03 구현  ·  검토 후 미채택", no, "파인튜닝 과정 기록 · 리랭커 정리")
+    title(s, ["실험했으나 채택 기준에 미달한 기법은 ", ("제외", True), "했다"])
+    txt(s, MX, I(1.85), FULL, I(0.4), [[("채택 기준  ", {"bold": True, "color": ACC}), ("정확도 향상  ·  응답 지연 없음", {"bold": True})]], size=16, align=PP_ALIGN.CENTER)
     half = (FULL - I(0.6)) / 2
-    cols = [("파인튜닝 (QLoRA, 2회)", [("어떻게", "모델이 본 근거와 답을 사람이 하나씩 확인 · 승인한 데이터로 학습"),
-                                       ("결과", "같은 질문으로 전후를 비교 → 정답 수가 늘지 않음"),
-                                       ("판단", "틀린 문항의 절반이 검색 · 자료 문제 → 학습보다 검색부터 고침")]),
-            ("리랭커 (검색 결과 재정렬)", [("어떻게", "검색 후보를 한 번 더 정밀하게 순위 매기는 모델을 붙여 봄"),
-                                        ("결과", "정답 근거는 늘었지만 질문마다 20초 넘게 더 걸림"),
-                                        ("판단", "답이 너무 느려져 넣지 않음 (GPU 여유도 부족)")])]
+    cols = [("파인튜닝 (QLoRA, 2회)", [("방법", "근거와 답변을 사람이 검수 · 승인한 데이터로 학습"),
+                                       ("결과", "동일 평가셋으로 전후 비교 → 정확도 개선 없음"),
+                                       ("판단", "오답의 절반이 검색 · 데이터 문제 → 검색 개선을 우선")]),
+            ("리랭커 (검색 결과 재정렬)", [("방법", "검색 후보를 재정렬하는 리랭킹 모델 적용"),
+                                        ("결과", "검색 정확도는 향상, 질문당 20초 이상 지연"),
+                                        ("판단", "응답 지연과 GPU 자원 한계로 제외")])]
     for k, (head, rows) in enumerate(cols):
         x = MX + k * (half + I(0.6))
         txt(s, x, I(2.45), half, I(0.45), head, size=19, bold=True)
-        chip(s, x + half - I(1.1), I(2.48), I(1.1), "미반영", filled=False)
+        chip(s, x + half - I(1.1), I(2.48), I(1.1), "미채택", filled=False)
         line(s, x, I(3.0), x + half, I(3.0), INK, 1.5)
         for i, (lab, body) in enumerate(rows):
             yy = I(3.2) + i * I(0.85)
@@ -595,7 +628,7 @@ def s13_dropped(prs, no):
             txt(s, x + I(1.05), yy, half - I(1.05), I(0.75), body, size=14, color=INK)
             if i < 2:
                 line(s, x, yy + I(0.75), x + half, yy + I(0.75))
-    callout(s, MX, I(5.95), FULL, I(0.65), [[("그래서  ", {"bold": True, "color": ACC}), ("숫자로 나아진 것이 확인될 때만 반영한다", {"bold": True})]], size=15)
+    callout(s, MX, I(5.95), FULL, I(0.65), [[("원칙  ", {"bold": True, "color": ACC}), ("정량적 개선이 확인된 경우에만 반영", {"bold": True})]], size=15)
     return s
 
 
@@ -603,37 +636,34 @@ def s13_dropped(prs, no):
 
 def s14_privacy(prs, no):
     s = new(prs)
-    frame(s, "04 마무리  ·  개인정보와 외부 전송", no, "README  ·  CLAUDE.md 1번 규칙  ·  오류보고서 2026-12-07 첨부 (이름 · 생년월일이 든 첨부 7개 제외)")
-    title(s, ["질문은 밖으로 안 나가고, ", ("누가 물었는지 남지 않는다", True)])
-    rows = [["학생 로그인", "없음. 이름 · 학번 · 기기 ID · IP를 저장하는 칸이 없다"],
-            ["질문 저장", "저장 전에 전화번호 · 학번 형태를 가린다"],
-            ["외부 AI", "모델을 직접 돌려 질문이 밖으로 나가지 않는다"],
-            ["수집 자료", "글쓴이 이름 저장 안 함, 이름 · 생년월일이 든 첨부는 색인에서 뺐다"],
-            ["공개 저장소", "커밋 · 푸시 전 개인정보 검사, 학습 데이터와 DB는 올리지 않는다"]]
-    grid(s, MX, I(2.1), FULL, ["항목", "물어봐 캠퍼스의 처리"], rows, [2.5, 9.5], row_h=I(0.72), size=15, hl=None)
+    frame(s, "04 마무리  ·  개인정보와 외부 전송", no, "README 개인정보 규칙")
+    title(s, ["질문은 외부로 전송되지 않고, ", ("질문자 정보는 남지 않는다", True)])
+    rows = [["학생 로그인", "없음. 이름 · 학번 · 기기 ID · IP 미저장"],
+            ["질문 저장", "저장 전 전화번호 · 학번 패턴 마스킹"],
+            ["외부 AI", "자체 서버에서 모델 구동, 외부 전송 없음"],
+            ["수집 자료", "작성자 이름 등 개인정보 영역 수집 제외"],
+            ["공개 저장소", "커밋 · 푸시 전 개인정보 검사, 학습 데이터 · DB 비공개"]]
+    grid(s, MX, I(2.1), FULL, ["항목", "처리 방식"], rows, [2.5, 9.5], row_h=I(0.72), size=15, hl=None)
     return s
 
 
 def s15_ops(prs, no):
     s = new(prs)
-    frame(s, "04 마무리  ·  운영", no, "질문 기록 DB query_log, 사용자 질문 11/24~12/08 (팀원 시험 질문이 섞였을 수 있음)  ·  진행보고서 6차 8절과 같은 집계")
-    title(s, ["답 못 한 질문은 관리자에게, ", ("한 번 답하면 다음부터 FAQ", True), "로"])
-    flow = [("학생 질문", "근거가 없다"), ("\"찾을 수 없습니다\"", "문의처 안내"), ("관리 웹 답변 대기", "같은 질문은 묶어서"), ("관리자 답 등록", "바로 FAQ가 된다")]
-    w = (FULL - 3 * I(0.45)) / 4
-    for i, (t, d) in enumerate(flow):
-        x = MX + i * (w + I(0.45))
-        rect(s, x, I(2.05), w, I(1.05), fill=ACC if i == 0 else SOFT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.12)
-        txt(s, x + I(0.25), I(2.15), w - I(0.4), I(0.45), t, size=16, bold=True, color=WHITE if i == 0 else INK)
-        txt(s, x + I(0.25), I(2.6), w - I(0.4), I(0.4), d, size=12.5, color=WHITE if i == 0 else SUB)
+    frame(s, "04 마무리  ·  운영", no, "관리 웹 실제 화면 (시연용 질문)")
+    title(s, ["미응답 질문은 관리자가 답하고, ", ("즉시 FAQ로 반영", True), "된다"])
+    flow = ["미응답 질문", "관리 웹 답변 대기", "관리자 답변 등록", "FAQ 즉시 반영"]
+    w = (FULL - 3 * I(0.5)) / 4
+    for i, t in enumerate(flow):
+        x = MX + i * (w + I(0.5))
+        rect(s, x, I(1.85), w, I(0.55), fill=ACC if i == 3 else SOFT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.3)
+        txt(s, x, I(1.85), w, I(0.55), t, size=14, bold=True, color=WHITE if i == 3 else INK, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
         if i < 3:
-            line(s, x + w + I(0.06), I(2.575), x + w + I(0.39), I(2.575), ACC, 1.5, True)
-    numlist(s, MX, I(3.6), I(7.0), [("01", "답변 대기 · FAQ 관리", "답 못 한 질문 · FAQ 후보에 답을 달아 FAQ로 등록 (예: 전자출결 앱 안내)"),
-                                    ("02", "답변 피드백", "학생이 '답이 이상해요'를 누른 답을 고친다"),
-                                    ("03", "질문 기록 · 학습 데이터", "쌓인 기록이 다시 측정과 학습 데이터가 된다")], gap=I(0.95), num_size=22)
-    x = MX + I(7.8)
-    line(s, x - I(0.35), I(3.6), x - I(0.35), I(6.3), LINE, 1)
-    bignum(s, x, I(3.5), I(4.5), "116", "건", ["실제 사용자 질문 (11/24~12/08)"], size=48)
-    bignum(s, x, I(5.05), I(4.5), "17", " / 116", ["근거가 없어 답변 대기로"], color=CORAL, size=48)
+            line(s, x + w + I(0.08), I(2.125), x + w + I(0.42), I(2.125), ACC, 1.5, True)
+    half = (FULL - I(0.4)) / 2
+    for k, (img, cap) in enumerate([(FIG / "s15_admin_answer.png", "답변 작성 화면"), (FIG / "s15_admin_faqs.png", "FAQ 관리 화면 — 등록 즉시 반영")]):
+        x = MX + k * (half + I(0.4))
+        slot(s, x, I(2.6), half, I(3.6), cap, img)
+        txt(s, x, I(6.3), half, I(0.35), cap, size=12.5, color=SUB, align=PP_ALIGN.CENTER)
     return s
 
 
@@ -642,7 +672,7 @@ def s16_next(prs, no):
     frame(s, "04 마무리  ·  앞으로", no, "진행보고서 6차 10절 남은 문제  ·  도메인 구매는 예정")
     title(s, ["지금의 한계와 ", ("다음에 할 일", True), "을 정해 두었다"])
     rows = [["그림만 있는 매뉴얼", "글자 인식이 깨져 검색이 잘 안 된다", "자주 묻는 내용은 관리자 FAQ로 보완\n(예: 전자출결 앱 안내 등록)"],
-            ["노트북 서버 · 임시 주소", "다시 켜면 외부 주소가 바뀌고,\n꺼져 있으면 매일 수집도 멈춘다", "도메인을 사서 고정 주소로 (예정)\n이후 GPU 서버로 옮기기"],
+            ["노트북 서버", "꺼져 있으면 서비스와\n매일 수집이 멈춘다", "주소는 askcampus.link로 고정 (완료)\n이후 GPU 서버로 옮기기"],
             ["평가 질문", "지금은 저희가 만든 질문으로 잰다", "실제 학생 질문이 쌓이는 대로\n평가에 넣어 다시 잰다"]]
     grid(s, MX, I(2.05), FULL, ["문제", "지금", "다음"], rows, [3, 4.5, 4.5], row_h=I(1.05), size=15, hl=2, head_h=I(0.6))
     txt(s, MX, I(6.05), FULL, I(0.5), [[("원칙  ", {"bold": True, "color": ACC}), ("맞습니다 → 그래서 이렇게 하겠습니다", {"bold": True})]], size=16, align=PP_ALIGN.CENTER)
@@ -652,19 +682,19 @@ def s16_next(prs, no):
 def s17_summary(prs, no):
     s = new(prs)
     frame(s, "04 마무리  ·  정리", no)
-    title(s, ["학교 정보는 있는데, 못 찾는다 → ", ("이제 물어보면 된다", True)])
+    title(s, ["흩어진 학교 정보를 ", ("근거 기반 질의응답", True), "으로 연결했다"])
     w = (FULL - 2 * I(0.4)) / 3
-    for k, (h, d) in enumerate([("계산은 코드가", ["버스 · 학식 · 학사일정 · 환불처럼", "답이 정해진 것은 코드가 계산", "→ 시간 계산 시험 10/10"]),
-                                ("문장은 모델이", ["찾은 근거 3개만 읽고 답을 쓰고", "근거에 없는 숫자는 버리고", "→ 답에 쓴 근거만 출처로"]),
-                                ("모르는 질문은 사람이", ["\"찾을 수 없습니다\"로 답하고", "관리자가 한 번 답하면", "→ 다음 학생부터 FAQ로"])]):
+    for k, (h, d) in enumerate([("계산은 코드", ["통학버스 · 학식 · 학사일정 · 환불 등", "결정적 계산은", "규칙 기반 코드로 처리"]),
+                                ("문장은 모델", ["상위 근거 3개로 답변 생성", "근거 밖 수치는 제거", "→ 인용한 근거만 출처 표기"]),
+                                ("미응답은 관리자", ["근거가 없으면 답변 보류", "관리자가 답변을 등록하면", "→ 이후 질문부터 FAQ로 응답"])]):
         x = MX + k * (w + I(0.4))
         rect(s, x, I(1.95), w, I(2.05), fill=SOFT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.08)
         txt(s, x + I(0.35), I(2.12), w - I(0.6), I(0.5), h, size=20, bold=True, color=ACC)
         txt(s, x + I(0.35), I(2.7), w - I(0.6), I(1.25), d, size=13.5, color=SUB, spacing=0, line=1.3)
-    txt(s, MX, I(4.3), FULL, I(0.4), "배운 것", size=14, bold=True, color=MUTE)
-    numlist(s, MX, I(4.75), FULL, [("01", "작은 모델의 약점은 모델을 키우기보다 코드와 검증으로 막았다",
-                                    "틀리면 안 되는 시간 · 금액은 코드가, 모델은 근거를 읽고 문장만 / 고칠 때마다 같은 질문으로 다시 잼"),
-                                   ("02", "기록이 있어서 같은 실수를 두 번 조사하지 않았다", "오류 보고서 17건 · 진행보고서 6번 · PR 34개")], gap=I(0.95), num_size=22)
+    txt(s, MX, I(4.3), FULL, I(0.4), "시사점", size=14, bold=True, color=MUTE)
+    numlist(s, MX, I(4.75), FULL, [("01", "소형 모델의 한계는 모델 확장보다 코드와 검증으로 보완했다",
+                                    "오차가 허용되지 않는 시간 · 금액은 코드가, 모델은 근거 기반 문장 생성만"),
+                                   ("02", "체계적인 기록으로 같은 문제의 재조사를 줄였다", "문제마다 오류 보고서, 변경마다 PR 설명")], gap=I(0.95), num_size=22)
     return s
 
 
@@ -673,7 +703,8 @@ def s_thanks(prs, no):
     s = new(prs, dark=True)
     txt(s, EDGE, I(0.2), I(8), I(0.4), "캡스톤디자인 1조  ·  물어봐 캠퍼스", size=14, color=rgb("DCE4FA"))
     txt(s, MX, I(1.35), I(8), I(1.3), "감사합니다", size=60, bold=True, color=WHITE, name="Title")
-    txt(s, MX, I(2.65), I(8.4), I(0.5), "학교 정보는 있는데, 못 찾는다 → 이제 물어보면 된다", size=20, color=WHITE)
+    txt(s, MX, I(2.65), I(8.4), I(0.5), "흩어진 학교 정보를, 근거 기반 질의응답으로", size=20, color=WHITE)
+    qr_card(s, MX - I(0.1), I(5.85), I(5.0), I(1.3))
     for k, (n, r, d) in enumerate(ROLES):
         y = I(3.7) + k * I(1.1)
         txt(s, MX, y, I(2.2), I(0.5), [[(n, {"size": 24, "bold": True}), (f"  {r}", {"size": 14})]], color=WHITE)
@@ -687,10 +718,10 @@ def s02_toc(prs, no):
     s = new(prs)
     frame(s, "목차", no)
     title(s, [("왜 → 무엇을 → 어떻게 → 마무리", True), " 순서로 말씀드립니다"], size=28)
-    items = [("01", "배경", "학교 정보는 있는데 왜 못 찾나, 무엇을 만들었나", "03~05"),
-             ("02", "시연", "학생 한 명의 하루를 실제 화면으로", "06"),
-             ("03", "만든 방식", "작업 순환 · 데이터 · 7단계 구조 · 실패 사례 · 측정 · 접은 것", "07~14"),
-             ("04", "마무리", "개인정보 · 운영 · 앞으로 · 정리", "15~18")]
+    items = [("01", "배경", "문제 정의 · 기존 챗봇과의 차이 · 목표와 범위", "03~06"),
+             ("02", "시연", "실제 서비스 화면으로 주요 기능 시연", "07"),
+             ("03", "구현", "개발 프로세스 · 데이터 · 답변 파이프라인 · 실패 사례 · 성능 평가 · 미채택 기법", "08~13"),
+             ("04", "마무리", "개인정보 · 운영 · 정리", "14~16")]
     y0, gap = I(2.15), I(1.05)
     for i, (n, t, d, pages) in enumerate(items):
         y = y0 + i * gap
@@ -704,12 +735,11 @@ def s02_toc(prs, no):
 
 
 # (함수, 장 이름, 초) — 시간은 목차 2절
-SLIDES = [
-    (s01_cover, "표지", 25), (s02_toc, "목차", 15), (s02_hook, "훅", 50), (s03_problem, "문제와 원인", 105), (s04_scope, "목표와 범위", 50),
-    (s05_demo, "시연", 75), (s06_process, "작업 방식", 160), (s07_timeline, "타임라인", 75), (s08_data, "데이터", 50),
-    (s09_pipeline, "구조 7단계", 120), (s10_fail_bus, "실패 사례 ①", 60), (s11_fail_pdf, "실패 사례 ②", 55),
-    (s12_measure, "측정 결과", 85), (s13_dropped, "해 보고 접은 것", 55), (s14_privacy, "개인정보", 40),
-    (s15_ops, "운영", 40), (s16_next, "앞으로", 45), (s17_summary, "정리", 65),
+SLIDES = [   # 12/08: 타임라인 · 실패 사례 ② · 앞으로 장은 뺌(함수는 남겨 둠), 학교 챗봇 비교 장 추가
+    (s01_cover, "표지", 20), (s02_toc, "목차", 15), (s02_hook, "훅", 45), (s03_problem, "문제와 원인", 60), (s_chatbot, "학교 챗봇과의 차이", 90),
+    (s04_scope, "목표와 범위", 45), (s05_demo, "시연", 75), (s06_process, "작업 방식", 80), (s08_data, "데이터", 45),
+    (s09_pipeline, "구조 7단계", 90), (s10_fail_bus, "실패 사례", 60), (s12_measure, "측정 결과", 60),
+    (s13_dropped, "해 보고 접은 것", 50), (s14_privacy, "개인정보", 35), (s15_ops, "운영", 45), (s17_summary, "정리", 50),
 ]
 THANKS = (s_thanks, "감사합니다", 10)   # 맨 마지막 장 (12/08: 질의응답 대비 부록은 뺌)
 
@@ -724,7 +754,8 @@ def notes() -> dict[int, str]:
         head, text = sec.split("\n", 1)
         m = re.match(r"(\d+)\. ", head)
         if m:
-            out[int(m[1])] = text.replace("---", "").strip()
+            who = head.rsplit("· ", 1)[1].strip() if "· " in head else ""   # 12/08: 장 제목 끝의 발표자
+            out[int(m[1])] = (f"[발표: {who}]\n" if who else "") + re.sub(r"\*+", "", text.replace("---", "")).strip()   # 대본의 굵게 · 기울임 기호는 노트에서 뺌
     return out
 
 
