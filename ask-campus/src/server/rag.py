@@ -351,28 +351,49 @@ def _newest_of_series(question: str, hits: list[dict]) -> list[dict]:
     if re.search(r"20\d{2}|작년|지난|였|했어", question):
         return _drop_reposts(hits)
     best: dict[str, tuple[str, str, tuple]] = {}
+    rare = _rare_title_words(question)
 
     def posted(h):
         m = re.search(r"게시일 (20\d{2}-\d{2}-\d{2})", h["document"][:300])
         return m[1] if m else ""
+
+    def keys(title):
+        # 12/08: 같은 사업인데 제목이 달라서('희망사다리Ⅰ유형(중소기업취업연계) 장학금 신청 안내' / '중소기업 취업연계(희망사다리1유형)
+        # 장학 안내') 1학기 공지가 2학기 공지를 밀어냈다. 질문의 드문 낱말 2개 이상이 둘 다 제목에 있으면 같은 공지로 본다
+        out = [_series(title)]
+        t = unicodedata.normalize("NFKC", title).split(" (첨부")[0].replace(" ", "")
+        shared = sorted(w for w in rare if w in t)
+        if len(shared) >= 2 and _edition(title):
+            out.append("Q:" + "|".join(shared))
+        return [k for k in out if len(k) >= 8]
     for h in hits:
-        title = h["meta"].get("title", "")
-        key, d = _series(title), posted(h)
-        if len(key) >= 8 and d and d > best.get(key, ("", "", ()))[0]:
-            best[key] = (d, h["meta"].get("source_url", ""), _edition(title))
+        title, d = h["meta"].get("title", ""), posted(h)
+        for key in keys(title):
+            if d and d > best.get(key, ("", "", ()))[0]:
+                best[key] = (d, h["meta"].get("source_url", ""), _edition(title))
     out = []
     for h in hits:
-        title, key, d = h["meta"].get("title", ""), _series(h["meta"].get("title", "")), posted(h)
+        title, d = h["meta"].get("title", ""), posted(h)
         # 12/07: 학과 게시판에 같은 공지를 나중 날짜로 다시 올린 것(재게시)을 '새 판'으로 보고 본부 원본과 그 첨부를 지웠다
         # ('국가장학금 1차 신청자가 2차에 수정 가능?'의 답이 든 매뉴얼 조각이 1위였는데 빠짐). 연도·학기·차수가 다를 때만 옛 판이다
-        if len(key) >= 8 and d and key in best and d < best[key][0][:10] and d[:7] != best[key][0][:7] \
-                and _edition(title) != best[key][2]:
+        if d and any(key in best and d < best[key][0][:10] and d[:7] != best[key][0][:7]
+                     and _edition(title) != best[key][2] for key in keys(title)):
             continue
         dept = title.split(":", 1)[0]
         if dept in departments.DEPARTMENTS and dept not in question and departments.find_in(question) != dept:
             h = {**h, "score": h["score"] - 0.03}
         out.append(h)
     return _drop_reposts(sorted(out, key=lambda h: h["score"], reverse=True))
+
+
+def _rare_title_words(question: str) -> set[str]:
+    """질문 낱말 중 공지 제목 20개 이하에만 나오는 것 (사업 이름 같은 말). '장학금'·'신청'처럼 흔한 말은 뺀다."""
+    words = {w for w in clarifier._tokens(question) if len(w) >= 2}
+    if not words:
+        return set()
+    with db.connect() as con:
+        return {w for w in words if con.execute(
+            "SELECT count(DISTINCT source_url) FROM chunk WHERE instr(replace(title, ' ', ''), ?)", (w,)).fetchone()[0] <= 20}
 
 
 def _edition(title: str) -> tuple:
