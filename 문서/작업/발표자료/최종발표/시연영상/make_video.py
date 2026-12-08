@@ -192,7 +192,7 @@ def title_scene(big, sub, small, dur=4.5, seed=9, photo=None, mascot=True, blur=
 S = lambda n: SHOTS / n
 SCENES = [
     # 여는 장면: 학교 홈페이지의 학생 사진 (흐리지 않게, 어둡게만)
-    title_scene("물어봐 캠퍼스", "학교 정보는 있는데, 못 찾는다", "유원대학교 캡스톤디자인 1조  ·  시연", photo="students", mascot=False, blur=4, alpha=0.68),
+    title_scene("물어봐 캠퍼스", "학교 정보는 있는데, 못 찾는다", "유원대학교 캡스톤디자인 2  ·  1조  ·  시연", photo="students", mascot=False, blur=4, alpha=0.68),
     device_scene(S("01_campus.png"), ["캠퍼스부터", "골라요"], "아산 · 영동, 버스와 공지가 달라서 먼저 고릅니다", photo="campus"),
     device_scene(S("02_home.png"), ["궁금한 건,", "말로 물어봐요"], "학교 홈페이지 자료로 찾아 답합니다", photo="campus"),
     device_scene(S("03_bus.png"), ["다음 버스는,", "코드가 계산해요"], "지금 시각과 요일로 시간표에서 바로", photo="students"),
@@ -201,7 +201,7 @@ SCENES = [
     device_scene(S("06_notfound.png"), ["모르는 건,", "모른다고 해요"], "근거가 없으면 답을 지어내지 않습니다", photo="study"),
     device_scene(S("07_admin_answer.png"), ["모르는 질문은", "관리자에게"], "답변 대기에 모이고, 답하면 FAQ로", kind="laptop", photo="campus"),
     device_scene(S("09_faq_answer.png"), ["다음 학생부터는", "바로 답해요"], "관리자 등록 답변으로 표시됩니다", photo="students"),
-    title_scene("물어봐 캠퍼스", "물어보면, 학교 자료로 답합니다", "RAG + sLLM  ·  캡스톤디자인 1조 송승현 · 이승우", dur=4.5, photo="campus"),
+    title_scene("물어봐 캠퍼스", "물어보면, 학교 자료로 답합니다", "RAG + sLLM  ·  캡스톤디자인 2 · 1조 송승현 · 이승우", dur=4.5, photo="campus"),
 ]
 XF = 0.6      # 장면 사이 겹치는 시간 (초)
 

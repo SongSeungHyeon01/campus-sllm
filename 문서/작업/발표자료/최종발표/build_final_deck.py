@@ -261,12 +261,12 @@ def grid(s, x, y, w, header, rows, widths, row_h=I(0.62), size=14, hl=None, firs
 
 def s01_cover(prs, no):
     s = new(prs, dark=True)
-    txt(s, EDGE, I(0.2), I(9), I(0.4), "2026 유원대학교 캡스톤디자인  ·  졸업작품 최종 발표  ·  RAG + sLLM", size=13, color=rgb("DCE4FA"))
+    txt(s, EDGE, I(0.2), I(9), I(0.4), "2026 유원대학교 캡스톤디자인 2  ·  졸업작품 최종 발표  ·  RAG + sLLM", size=13, color=rgb("DCE4FA"))
     txt(s, MX, I(1.55), I(8.5), I(1.5), BRAND, size=72, bold=True, color=WHITE, name="Title")
     line(s, MX, I(3.25), MX + I(0.9), I(3.25), WHITE, 2)
     txt(s, MX, I(3.5), I(8), I(1.4), ["흩어진 학교 정보를", "근거와 함께 답하는 질의응답 서비스"], size=28, bold=True, color=WHITE, spacing=0, line=1.2)
     qr_card(s, MX - I(0.1), I(4.8), I(5.0), I(1.3))
-    txt(s, MX, I(6.5), I(8), I(0.4), "캡스톤디자인 1조   송승현  ·  이승우", size=14, color=rgb("DCE4FA"))
+    txt(s, MX, I(6.5), I(8), I(0.4), "캡스톤디자인 2  ·  1조   송승현  ·  이승우", size=14, color=rgb("DCE4FA"))
     if MASCOT.exists():
         s.shapes.add_picture(str(MASCOT), *_e(SW - MX - I(3.7), I(1.35), int(I(4.9) * MASCOT_RATIO), I(4.9)))
     return s
@@ -701,7 +701,7 @@ def s17_summary(prs, no):
 def s_thanks(prs, no):
     """맨 마지막 장: 감사 인사와 팀."""
     s = new(prs, dark=True)
-    txt(s, EDGE, I(0.2), I(8), I(0.4), "캡스톤디자인 1조  ·  물어봐 캠퍼스", size=14, color=rgb("DCE4FA"))
+    txt(s, EDGE, I(0.2), I(8), I(0.4), "캡스톤디자인 2  ·  1조  ·  물어봐 캠퍼스", size=14, color=rgb("DCE4FA"))
     txt(s, MX, I(1.35), I(8), I(1.3), "감사합니다", size=60, bold=True, color=WHITE, name="Title")
     txt(s, MX, I(2.65), I(8.4), I(0.5), "흩어진 학교 정보를, 근거 기반 질의응답으로", size=20, color=WHITE)
     qr_card(s, MX - I(0.1), I(5.85), I(5.0), I(1.3))
