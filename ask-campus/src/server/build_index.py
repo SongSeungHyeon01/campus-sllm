@@ -63,6 +63,7 @@ def main() -> int:
         index._client().delete_collection("chunks")
     except Exception:
         pass
+    index._tuned.discard("chunks")                             # 새로 만든 컬렉션에도 검색 폭(EF_SEARCH)을 다시 맞춘다
     col = index.collection("chunks")
     for i in range(0, len(rows), 1000):                        # Chroma 한 번에 넣는 개수 제한 대비
         part = rows[i:i + 1000]

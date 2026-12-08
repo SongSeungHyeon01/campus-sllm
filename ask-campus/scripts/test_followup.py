@@ -137,3 +137,18 @@ def test_sources_only_what_the_answer_used():
     a = {"document": "국가근로 교내근로 시급은 10,320원입니다."}
     b = {"document": "근로 가능 시간은 일일 최대 8시간, 주간 최대 20시간입니다."}
     assert _cited("근로장학 시급이랑 시간", "교내근로 시급은 10,320원이고 일일 최대 8시간, 주간 최대 20시간입니다.", [a, b]) == [a, b]
+
+
+def test_school_term_for_sibling_scholarship():
+    from src.server.rag import _with_school_term
+    assert "한 가정 두 학생" in _with_school_term("동생이랑 같은 학교 다니면 받는 장학금 있어?")
+    assert "한 가정 두 학생" in _with_school_term("언니랑 둘 다 재학 중인데 장학금 있나요")
+    assert _with_school_term("동생 생일 선물 추천") is None
+    assert _with_school_term("한 가정 두 학생 장학금 언제 신청해?") is None     # 이미 학교 말로 물으면 그대로
+
+
+def test_contact_line_needs_phone_right_after_topic():
+    from src.server.rag import _contact_line
+    assert _contact_line("7. 문의사항 : 가. 일반복수전공, 다전공, 부전공 및 조기졸업 : 043-740-1053", ["조기졸업"])
+    # 주제 낱말과 대표번호가 멀리 떨어져 있으면 그 일의 번호로 보지 않는다
+    assert not _contact_line("조기졸업 신청후평균성적이 4.1이 넘지 않으면 자동탈락됩니다\n대표번호\n043-740-1114", ["조기졸업"])

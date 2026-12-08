@@ -34,9 +34,22 @@ def _client():
     return chromadb.PersistentClient(path=str(config.CHROMA_DIR))
 
 
+# HNSW 검색 폭. Chroma 기본값 100에서는 가장 가까운 조각을 통째로 놓치는 질문이 있었다.
+# 12/08: '다문화가족 프로젝트 귀화과정 교육은 몇 년 만에 합격했어?'에 유사도 0.778인 기사 조각이 결과 100개 안에도 없었다.
+# 질문 409개(검색 측정 + 평가셋)를 정확한 계산과 비교: 100 → 재현율 0.976(못 찾은 질문 2개), 200 → 0.993, 400 → 0.995(0개)
+EF_SEARCH = 400
+_tuned: set[str] = set()
+
+
 def collection(name: str):
     """name: chunks / faq / pending. 코사인 유사도 사용."""
-    return _client().get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
+    col = _client().get_or_create_collection(name, metadata={"hnsw:space": "cosine"})
+    if name not in _tuned:
+        if (col.configuration_json.get("hnsw") or {}).get("ef_search", 0) < EF_SEARCH:
+            col.modify(configuration={"hnsw": {"ef_search": EF_SEARCH}})
+            col = _client().get_collection(name)
+        _tuned.add(name)
+    return col
 
 
 def search(name: str, query_vec: list[float], k: int, where: dict | None = None,
