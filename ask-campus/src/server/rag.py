@@ -1587,8 +1587,10 @@ def _faq_conflicts(question: str, faq_question: str) -> bool:
         asked = {w for w in group if w in question}
         if asked and not asked & {w for w in group if w in faq_question} and any(w in faq_question for w in group):
             return True
-    q_asp, f_asp = _aspects(question), _aspects(faq_question)
-    return bool(q_asp and f_asp and not q_asp & f_asp)
+    # 12/08: '계절학기 기간과 신청 방법을 알려줘'에 FAQ '계절학기 과목은 어떻게 개설되나요?'(기간 없음)가 나갔다.
+    # 질문이 묻는 것(기간·방법·장소·자격 …) 중 FAQ 질문이 다루지 않는 게 있으면 FAQ로 답하지 않는다.
+    # FAQ로 답하던 질문 36개에 대 보니 걸린 4개(학생증 재발급 어디서→졸업장 FAQ, 재수강 조건과 횟수→횟수만 등)가 모두 잘못 연결된 것이었다
+    return bool(_aspects(question) - _aspects(faq_question))
 
 
 # 평가할 때 검색에서 뺄 글 (질문의 바탕이 된 Q&A 글을 보고 답하지 않게). 평소에는 비어 있음
