@@ -66,6 +66,43 @@ $env:ASK_SECRET = "아무 긴 무작위 문자열"         # 로그인 쿠키 �
 - 관리 웹: `http://localhost:8000/admin`
 - 비밀번호·키는 환경 변수로만 넣고 파일이나 GitHub에 남기지 않습니다 (2.6).
 
+## 3-1. 외부 접속 (고정 도메인)
+
+trycloudflare 임시 터널은 켤 때마다 주소가 바뀌므로, 팀 도메인을 Cloudflare 터널(Named Tunnel)에 연결해 주소를 고정합니다.
+
+**cloudflared는 서버와 같은 PC에서 실행합니다.** `app.py`는 "주소가 127.0.0.1이고 `CF-Connecting-IP` 헤더가 있으면 터널을 거친 외부 요청"으로 보고, 접속 제한·관리자 로그인 제한·내부 API 차단을 이 기준으로 합니다. 다른 PC에서 터널을 돌리면 이 구분이 맞지 않습니다.
+
+처음 한 번:
+
+1. 도메인을 산 곳에서 네임서버를 Cloudflare가 알려 준 값으로 바꾸고, Cloudflare 대시보드에서 도메인이 Active가 될 때까지 기다립니다.
+2. 서버 PC에서 터널을 만듭니다.
+
+```powershell
+cloudflared tunnel login                              # 브라우저에서 도메인 선택 → %USERPROFILE%\.cloudflared\cert.pem
+cloudflared tunnel create ask-campus                  # → %USERPROFILE%\.cloudflared\<터널ID>.json
+cloudflared tunnel route dns ask-campus <접속할 주소>   # 예: ask.<도메인>
+```
+
+3. `%USERPROFILE%\.cloudflared\config.yml`을 만듭니다.
+
+```yaml
+tunnel: <터널ID>
+credentials-file: C:\Users\<사용자>\.cloudflared\<터널ID>.json
+ingress:
+  - hostname: <접속할 주소>
+    service: http://localhost:8000
+  - service: http_status:404
+```
+
+켤 때마다 (서버를 켠 뒤):
+
+```powershell
+cloudflared tunnel run ask-campus
+```
+
+- `cert.pem`, `<터널ID>.json`, `config.yml`은 **리포 밖(`%USERPROFILE%\.cloudflared\`)에만** 둡니다. 이 파일이 있으면 누구나 이 터널로 도메인을 가져갈 수 있습니다. 리포는 공개입니다.
+- 주소가 고정되면 Android 앱 '서버 주소'에 `https://<접속할 주소>/`를 넣으면 됩니다.
+
 ## 4. 시험
 
 ```powershell

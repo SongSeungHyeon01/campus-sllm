@@ -21,3 +21,8 @@ ask-campus/data/
 
 # 다른 학생의 계획서 예시 (학번·이름 포함, 각자 PC에만 보관)
 문서/설계문서/01_계획서/예시*.pdf
+
+# Cloudflare 터널 인증 파일 (리포 밖 %USERPROFILE%\.cloudflared\에 둔다. 실수로 복사해도 올라가지 않게)
+.cloudflared/
+cert.pem
+[0-9a-f]*-[0-9a-f]*-[0-9a-f]*-[0-9a-f]*-[0-9a-f]*.json
