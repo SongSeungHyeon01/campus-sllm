@@ -1,0 +1,36 @@
+{"id": "R01", "kind": "none", "group": "답없음", "campus": null, "q": "학교 근처 카페 추천해줘", "gold": null, "expect": null}
+{"id": "R02", "kind": "none", "group": "답없음", "campus": null, "q": "졸업사진 촬영 언제 해?", "gold": null, "expect": null}
+{"id": "R03", "kind": "none", "group": "답없음", "campus": null, "q": "전공책 중고책으로 어디서 팔아?", "gold": null, "expect": null}
+{"id": "R04", "kind": "none", "group": "답없음", "campus": null, "q": "교내 흡연구역 어디야?", "gold": null, "expect": null}
+{"id": "R05", "kind": "none", "group": "답없음", "campus": null, "q": "학교 근처 헤어샵 추천해줘", "gold": null, "expect": null}
+{"id": "R06", "kind": "none", "group": "답없음", "campus": null, "q": "학생증 있으면 영화 할인 돼?", "gold": null, "expect": null}
+{"id": "R07", "kind": "none", "group": "답없음", "campus": null, "q": "운동장 야간 조명 몇 시까지 켜져?", "gold": null, "expect": null}
+{"id": "R08", "kind": "none", "group": "답없음", "campus": null, "q": "우리 과 과잠 얼마야?", "gold": null, "expect": null}
+{"id": "R09", "kind": "none", "group": "답없음", "campus": null, "q": "심우관에 자판기 있어?", "gold": null, "expect": null}
+{"id": "R10", "kind": "none", "group": "답없음", "campus": null, "q": "학교 근처 알바 추천해줘", "gold": null, "expect": null}
+{"id": "R11", "kind": "none", "group": "답없음", "campus": null, "q": "도서관에서 노트북대여 돼?", "gold": null, "expect": null}
+{"id": "R12", "kind": "none", "group": "답없음", "campus": null, "q": "생활관 근처 코인세탁소 있어?", "gold": null, "expect": null}
+{"id": "R13", "kind": "none", "group": "답없음", "campus": null, "q": "학교 고양이 이름 뭐야?", "gold": null, "expect": null}
+{"id": "R14", "kind": "none", "group": "답없음", "campus": null, "q": "캠퍼스에 공유자전거 있어?", "gold": null, "expect": null}
+{"id": "R15", "kind": "none", "group": "답없음", "campus": null, "q": "강의실 빔프로젝터 고장나면 어디에 신고해?", "gold": null, "expect": null}
+{"id": "R16", "kind": "none", "group": "답없음", "campus": null, "q": "교수님 생일 언제야?", "gold": null, "expect": null}
+{"id": "R17", "kind": "none", "group": "답없음", "campus": null, "q": "학교에 반려견 데리고 가도 돼?", "gold": null, "expect": null}
+{"id": "R18", "kind": "none", "group": "답없음", "campus": null, "q": "학교 굿즈 어디서 사?", "gold": null, "expect": null}
+{"id": "R19", "kind": "none", "group": "답없음", "campus": null, "q": "생활관 에어컨 리모컨 잃어버리면 어떻게 해?", "gold": null, "expect": null}
+{"id": "R20", "kind": "none", "group": "답없음", "campus": null, "q": "축제 연예인 출연료 얼마야?", "gold": null, "expect": null}
+{"id": "R21", "kind": "none", "group": "답없음", "campus": null, "q": "축제 티켓 어디서 사?", "gold": null, "expect": null}
+{"id": "R22", "kind": "none", "group": "개인상황", "campus": null, "q": "내 성적 언제 나와?", "gold": null, "expect": null}
+{"id": "R23", "kind": "none", "group": "개인상황", "campus": null, "q": "이번 달 내 근로장학금 얼마 들어와?", "gold": null, "expect": null}
+{"id": "R24", "kind": "none", "group": "개인상황", "campus": null, "q": "나 이번 학기 장학생 됐어?", "gold": null, "expect": null}
+{"id": "R25", "kind": "none", "group": "개인상황", "campus": null, "q": "내 휴학 신청 승인됐어?", "gold": null, "expect": null}
+{"id": "R26", "kind": "none", "group": "개인상황", "campus": null, "q": "내 졸업논문 통과했어?", "gold": null, "expect": null}
+{"id": "R27", "kind": "none", "group": "개인상황", "campus": null, "q": "나 지금 수강신청 몇 학점 했어?", "gold": null, "expect": null}
+{"id": "R28", "kind": "none", "group": "개인상황", "campus": null, "q": "나 다음 학기 기숙사 우선순위 몇 등이야?", "gold": null, "expect": null}
+{"id": "R29", "kind": "none", "group": "개인상황", "campus": null, "q": "내 등록금 환불 언제 들어와?", "gold": null, "expect": null}
+{"id": "R30", "kind": "none", "group": "개인상황", "campus": null, "q": "나 재입학 할 수 있어?", "gold": null, "expect": null}
+{"id": "R31", "kind": "none", "group": "개인상황", "campus": null, "q": "내가 신청한 증명서 발급 처리됐어?", "gold": null, "expect": null}
+{"id": "R32", "kind": "none", "group": "개인상황", "campus": null, "q": "나 조기졸업 대상이야?", "gold": null, "expect": null}
+{"id": "R33", "kind": "none", "group": "개인상황", "campus": null, "q": "나 이번 학기 결석 몇 번 했어?", "gold": null, "expect": null}
+{"id": "R34", "kind": "none", "group": "개인상황", "campus": null, "q": "내 학자금대출 승인됐어?", "gold": null, "expect": null}
+{"id": "R35", "kind": "none", "group": "개인상황", "campus": null, "q": "나 해외연수 장학생 합격했어?", "gold": null, "expect": null}
+{"id": "R36", "kind": "none", "group": "개인상황", "campus": null, "q": "내 생활관 벌점 지금 몇 점이야?", "gold": null, "expect": null}

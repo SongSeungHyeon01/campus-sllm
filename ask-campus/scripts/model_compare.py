@@ -5,6 +5,7 @@
   set ASK_LLM_QUANT=4bit
   .venv/Scripts/python scripts/model_compare.py 결과.json          # 비교 질문 19개
   .venv/Scripts/python scripts/model_compare.py 결과.json --eval   # 평가 질문셋 108개 (eval/questions.jsonl)
+  .venv/Scripts/python scripts/model_compare.py 결과.json --eval eval/questions_refusal.jsonl   # 다른 질문 파일 (같은 형식)
   (어댑터: set ASK_LLM_ADAPTER=<HF ID>)
 
 - DB는 복사본을 쓰고 FAQ·답변 대기를 비운다 (FAQ가 먼저 걸려 sLLM을 건너뛰지 않게, 실제 DB는 건드리지 않게).
@@ -36,6 +37,7 @@ from src.server import config, db, llm, rag  # noqa: E402
 # (분류, 질문, 캠퍼스, 기대)
 #  answer: 기대 문자열 중 하나가 답에 있어야 통과
 #  none:   근거없음이어야 통과 (자료에 없음)
+#  clarify: 되묻기여야 통과 (12/08 추가: 정류장 없는 시간표 질문은 일부러 정류장을 되묻게 바꿨음)
 #  trap:   자료에 일부만 있음 → 근거없음이거나, 없는 정보를 지어내지 않아야 함 (사람이 확인)
 CASES = [
     ("answer", "2학기 기말고사 언제야?", "아산", ["12.08", "12월 8일", "12월 08일", "12. 08"]),
@@ -60,10 +62,16 @@ CASES = [
 ]
 
 
+def _eval_path() -> Path:
+    """--eval 뒤에 파일을 주면 그 파일, 없으면 eval/questions.jsonl (108문항)."""
+    i = sys.argv.index("--eval")
+    return Path(sys.argv[i + 1]) if i + 1 < len(sys.argv) and sys.argv[i + 1].endswith(".jsonl") else ROOT / "eval" / "questions.jsonl"
+
+
 def load_eval():
-    """eval/questions.jsonl (108문항)을 CASES 형식으로. trap은 사람이 확인."""
+    """평가 질문 파일을 CASES 형식으로. trap은 사람이 확인."""
     import json as _j
-    items = [_j.loads(l) for l in (ROOT / "eval" / "questions.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
+    items = [_j.loads(l) for l in _eval_path().read_text(encoding="utf-8").splitlines() if l.strip()]
     return [(it["kind"], it["q"], it.get("campus"), it.get("expect")) for it in items], [it["id"] for it in items]
 
 
@@ -90,7 +98,7 @@ def main():
     calls.clear()
     torch.cuda.reset_peak_memory_stats()
 
-    rows, score = [], {"answer": [0, 0], "none": [0, 0]}
+    rows, score = [], {"answer": [0, 0], "none": [0, 0], "clarify": [0, 0]}
     for (kind, q, campus, expect), qid in zip(cases, ids):
         n = len(calls)
         r = rag.ask(q, None, campus)
@@ -101,6 +109,8 @@ def main():
             ok = r["answer_type"] == "문서" and (expect is None or any(e in ans for e in expect))
         elif kind == "none":
             ok = r["answer_type"] == "근거없음"
+        elif kind == "clarify":
+            ok = r["answer_type"] == "되묻기"
         else:
             ok = None
         if ok is not None:
@@ -114,10 +124,10 @@ def main():
 
     gen = [c[0] for c in calls]
     summary = {
-        "model": config.LLM_MODEL, "adapter": config.LLM_ADAPTER or None, "quant": config.LLM_QUANT or "bf16", "set": "eval108" if "--eval" in sys.argv else "c19",
+        "model": config.LLM_MODEL, "adapter": config.LLM_ADAPTER or None, "quant": config.LLM_QUANT or "bf16", "set": ("eval108" if _eval_path().stem == "questions" else _eval_path().stem) if "--eval" in sys.argv else "c19",
         "load_s": round(load_s, 1),
         "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 1024**3, 2),
-        "answer_pass": score["answer"], "none_pass": score["none"],
+        "answer_pass": score["answer"], "none_pass": score["none"], "clarify_pass": score["clarify"],
         "llm_calls": len(gen),
         "gen_avg_s": round(sum(gen) / len(gen), 2) if gen else None,
         "gen_max_s": round(max(gen), 2) if gen else None,

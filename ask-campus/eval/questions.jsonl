@@ -32,7 +32,7 @@
 {"id": "A32", "kind": "answer", "domain": "학사공지", "style": "구어체", "campus": "아산", "q": "학사모 어디서 빌려?", "gold": ["후기 학위 수여식 안내사항"], "expect": ["학생처", "심우관"]}
 {"id": "A33", "kind": "answer", "domain": "학사공지", "style": "정식", "campus": "아산", "q": "학사학위취득유예 신청 기한이 언제였어?", "gold": ["학사학위취득유예 신청 공고"], "expect": ["7월 20일", "07.20", "7. 20"]}
 {"id": "A34", "kind": "answer", "domain": "학사공지", "style": "정식", "campus": "아산", "q": "1학기 성적 이의신청 기간 알려줘", "gold": ["1학기 성적열람 및 이의"], "expect": ["06. 25", "6월 25일", "06.25"]}
-{"id": "A35", "kind": "answer", "domain": "학사공지", "style": "정식", "campus": "아산", "q": "전과 신청은 몇 학년부터 가능해?", "gold": ["2학기 전과 신청 공고"], "expect": ["1학년 2학기"]}
+{"id": "A35", "kind": "answer", "domain": "학사공지", "style": "정식", "campus": "아산", "q": "전과 신청은 몇 학년부터 가능해?", "gold": ["2학기 전과 신청 공고"], "expect": ["1학년 2학기", "1학기를 마친"], "note": "12/08: '1학년 1학기를 마친 후부터'(학교 FAQ)도 같은 뜻이라 정답으로 추가"}
 {"id": "A36", "kind": "answer", "domain": "학사공지", "style": "구어체", "campus": "영동", "q": "전과 몇 번까지 할 수 있음?", "gold": ["2학기 전과 신청 공고"], "expect": ["2회", "두 번"]}
 {"id": "A37", "kind": "answer", "domain": "학사공지", "style": "정식", "campus": "아산", "q": "재입학 신청할 때 필요한 서류가 뭐야?", "gold": ["2학기 재입학 신청 공고"], "expect": ["학적부", "성적증명서", "재입학 신청서"]}
 {"id": "A38", "kind": "answer", "domain": "학사공지", "style": "구어체", "campus": "아산", "q": "수업평가 안 하면 어떻게 돼?", "gold": ["1학기 수업평가 시행 안내"], "expect": ["성적조회", "성적 조회", "성적을 조회"]}
@@ -74,11 +74,11 @@
 {"id": "A74", "kind": "answer", "domain": "통학버스", "style": "정식", "campus": "영동", "q": "영동역 통학버스 첫차 몇 시야?", "gold": ["영동캠퍼스 통학버스"], "expect": ["8:00", "08:00"]}
 {"id": "A75", "kind": "answer", "domain": "통학버스", "style": "구어체", "campus": "아산", "q": "천안아산역 가는 셔틀 있음?", "gold": ["3호차 운행노선표", "천안 아산역"], "expect": null}
 {"id": "A76", "kind": "answer", "domain": "통학버스", "style": "구어체", "campus": "아산", "q": "주말에도 통학버스 다녀?", "gold": ["주말/공휴일 운행노선표"], "expect": null}
-{"id": "A77", "kind": "answer", "domain": "통학버스", "style": "정식", "campus": "아산", "q": "방학 중 아산캠퍼스 통학버스 시간표", "gold": ["방학중 운행노선표"], "expect": null}
+{"id": "A77", "kind": "clarify", "domain": "통학버스", "style": "정식", "campus": "아산", "q": "방학 중 아산캠퍼스 통학버스 시간표", "gold": ["방학중 운행노선표"], "expect": null, "note": "12/08: 11/20부터 정류장 없는 통학버스 시간표 질문은 일부러 정류장을 되묻게 바꿨음(clarifier.py) → 되묻기가 정답"}
 {"id": "A78", "kind": "answer", "domain": "통학버스", "style": "정식", "campus": "영동", "q": "영동캠퍼스 주말 통학버스 시간표 알려줘", "gold": ["영동캠퍼스 통학버스 (주말·공휴일·방학)"], "expect": null}
 {"id": "A79", "kind": "answer", "domain": "통학버스", "style": "구어체", "campus": "영동", "q": "설계리에서 학교 가는 버스 몇 시에 옴?", "gold": ["영동캠퍼스 통학버스"], "expect": null}
 {"id": "A80", "kind": "answer", "domain": "통학버스", "style": "정식", "campus": "아산", "q": "천안터미널 가는 막차 몇 시야?", "gold": ["아산캠퍼스 통학버스"], "expect": null}
-{"id": "N01", "kind": "none", "domain": "생활", "style": "정식", "campus": "아산", "q": "기숙사 신청 기간이 언제야?", "gold": null, "expect": null}
+{"id": "N01", "kind": "trap", "domain": "생활", "style": "정식", "campus": "아산", "q": "기숙사 신청 기간이 언제야?", "gold": null, "expect": null, "note": "12/08: 12/07부터 생활관 사이트 공지를 수집해 신청 기간 자료가 생김. 날짜가 매번 바뀌어 기대 답을 고정할 수 없어 사람이 확인"}
 {"id": "N02", "kind": "none", "domain": "생활", "style": "구어체", "campus": "아산", "q": "오늘 학식 메뉴 뭐임?", "gold": null, "expect": null}
 {"id": "N03", "kind": "none", "domain": "시설", "style": "정식", "campus": "아산", "q": "도서관 몇 시에 닫아?", "gold": null, "expect": null}
 {"id": "N04", "kind": "answer", "domain": "학사", "style": "정식", "campus": "아산", "q": "편입생 전공 학점 인정 몇 학점까지야?", "gold": ["Q&A: 졸업관련"], "expect": ["60학점"], "note": "2026-11-18 FAQ·Q&A 수집으로 자료에 답이 생겨 none에서 answer로 옮김 (id는 유지)"}
