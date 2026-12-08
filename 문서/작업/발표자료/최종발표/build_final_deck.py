@@ -58,7 +58,7 @@ ROLES = [("송승현", "조장", "RAG 파이프라인 설계 · sLLM 파인튜�
 
 # ---------- 기본 도형 ----------
 
-def txt(s, x, y, w, h, runs, size=14, color=INK, bold=False, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, name=None, spacing=None, line=None):
+def txt(s, x, y, w, h, runs, size=14, color=INK, bold=False, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, name=None, spacing=None, line=None, bullet=False):
     """runs: 문자열 또는 [문단, ...]. 문단은 문자열 또는 [(글자, {size, color, bold}), ...]"""
     tb = s.shapes.add_textbox(*_e(x, y, w, h))
     if name:
@@ -68,8 +68,16 @@ def txt(s, x, y, w, h, runs, size=14, color=INK, bold=False, align=PP_ALIGN.LEFT
     tf.margin_left = tf.margin_right = I(0.02)
     tf.margin_top = tf.margin_bottom = I(0.01)
     tf.vertical_anchor = anchor
-    for i, p in enumerate(runs if isinstance(runs, list) else [runs]):
+    paras = runs if isinstance(runs, list) else [runs]
+    if len(paras) > 1:   # 12/08: 여러 문단이면 줄 간격과 문단 간격을 일정하게 (줄바꿈된 줄과 다음 문단이 헷갈리지 않게)
+        line = line or 1.15
+        spacing = size * 0.45 if spacing is None else spacing
+    for i, p in enumerate(paras):
         para = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        if bullet:   # 줄바꿈된 줄이 글머리표 뒤에 맞춰지는 목록
+            pPr = para._p.get_or_add_pPr()
+            pPr.set("marL", str(int(Pt(size * 0.95)))); pPr.set("indent", str(-int(Pt(size * 0.95))))
+            bu = etree.SubElement(pPr, "{http://schemas.openxmlformats.org/drawingml/2006/main}buChar"); bu.set("char", "•")
         para.alignment = align
         para._p.get_or_add_pPr().set("eaLnBrk", "0")   # 한글 단어 중간에서 줄을 바꾸지 않음
         if spacing:
@@ -522,7 +530,7 @@ def failure(s, cells, result_big, result_label, report=None):
             txt(s, x + I(0.15), y + I(0.65), w - I(0.3), I(0.8), result_big, size=40, bold=True, color=ACC)
             txt(s, x + I(0.15), y + I(1.45), w - I(0.3), I(1.0), result_label, size=12.5, color=SUB)
         else:
-            txt(s, x + I(0.15), y + I(0.65), w - I(0.4), I(1.8), body, size=12.5, color=INK, spacing=3)
+            txt(s, x + I(0.15), y + I(0.65), w - I(0.4), I(1.8), body, size=12.5, color=INK, spacing=7, bullet=True)
     slot(s, MX, I(4.65), FULL, I(1.85), "오류 보고서 캡처 — '근본 원인' 한 줄을 노란 상자로 강조", report)
 
 
@@ -530,7 +538,7 @@ def s10_fail_bus(prs, no):
     s = new(prs)
     frame(s, "03 만든 방식  ·  실패 사례 ①  ·  오류 보고서 2026-10-12", no, "오류보고서/2026-10-12_bus-next-departure-wrong.md  ·  scripts/time_test.py")
     title(s, ["버스 시간처럼 답이 정해진 계산은 ", ("코드가", True), " 한다"], sub="저희 오류 보고서 17건 중 첫 번째 (10/12) · \"가장 빠른 버스를 틀리게 답한 문제\"")
-    failure(s, [["월요일 07:37 \"두정역 가장 빠른 버스\"", "→ 08:00이 아니라 10:15라고 답함"],
+    failure(s, [["월요일 07:37 \"두정역 가장 빠른 버스\"", "08:00이 아니라 10:15라고 답함"],
                 ["시간표가 5조각, 08:00 조각이 4위로 빠짐", "모델이 현재 시각을 모름", "표와 시각을 다 줘도 2B 모델이 '지금 이후 가장 가까운 시간'을 못 고름"],
                 ["정류장 이름이 있으면 코드가 시간표에서 계산", "평일 · 주말 · 방학 표 고르기", "모든 답에 현재 날짜 · 요일 · 시각 전달"]],
             "10/10", ["시각을 바꿔 가며 만든 시험", "모델을 안 써서 0.1초 안에 답"], FIG / "s10_report_short.png")
@@ -541,7 +549,7 @@ def s11_fail_pdf(prs, no):
     s = new(prs)
     frame(s, "03 만든 방식  ·  실패 사례 ②  ·  오류 보고서 2026-12-07", no, "오류보고서/2026-12-07_attachment-questions-not-answered.md  ·  PR #18~#22  ·  진행보고서 6차 7-3절")
     title(s, ["PDF를 못 읽은 게 아니라, ", ("근거를 고르는 과정", True), "이 틀렸다"], sub="오류 보고서 (12/07) · \"첨부 PDF에 있는 내용을 물으면 찾을 수 없다고 답한 문제\"")
-    failure(s, [["\"이번 학기 기숙사 언제 입관?\"", "→ \"찾을 수 없습니다\"", "입관일은 첨부 PDF에 있었음"],
+    failure(s, [["\"이번 학기 기숙사 언제 입관?\"", "답: \"찾을 수 없습니다\"", "입관일은 첨부 PDF에 있었음"],
                 ["글자는 제대로 뽑혀 있었음", "결함 7종: '기숙사' ≠ '생활관', 재게시본을 새 판으로 착각, 같은 본문이 근거 자리 차지 등"],
                 ["결함마다 고침", "'기숙사' → '생활관(기숙사)'으로 찾기", "옛 판은 연도 · 학기가 다를 때만 제외, 같은 본문은 한 번만"]],
             "13/14", ["원인 찾기에 쓴 질문 (전 11/14)", "처음 보는 질문은 9/10 그대로"], FIG / "s11_report_short.png")
@@ -652,7 +660,7 @@ def s17_summary(prs, no):
         x = MX + k * (w + I(0.4))
         rect(s, x, I(1.95), w, I(2.05), fill=SOFT, shape=MSO_SHAPE.ROUNDED_RECTANGLE, radius=0.08)
         txt(s, x + I(0.35), I(2.12), w - I(0.6), I(0.5), h, size=20, bold=True, color=ACC)
-        txt(s, x + I(0.35), I(2.7), w - I(0.6), I(1.25), d, size=13.5, color=SUB)
+        txt(s, x + I(0.35), I(2.7), w - I(0.6), I(1.25), d, size=13.5, color=SUB, spacing=0, line=1.3)
     txt(s, MX, I(4.3), FULL, I(0.4), "배운 것", size=14, bold=True, color=MUTE)
     numlist(s, MX, I(4.75), FULL, [("01", "작은 모델의 약점은 모델을 키우기보다 코드와 검증으로 막았다",
                                     "틀리면 안 되는 시간 · 금액은 코드가, 모델은 근거를 읽고 문장만 / 고칠 때마다 같은 질문으로 다시 잼"),
