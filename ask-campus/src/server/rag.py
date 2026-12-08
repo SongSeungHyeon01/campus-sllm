@@ -673,7 +673,34 @@ def _search_hits(question: str, qvec: list[float], where: dict | None) -> list[d
     expanded = _with_school_term(question)
     if expanded:
         question, qvec = expanded, index.embed([expanded])[0]
-    return _with_contact_chunk(question, _search_hits_base(question, qvec, where))
+    hits = _with_contact_chunk(question, _search_hits_base(question, qvec, where))
+    fare = _bus_fare_hits(question)
+    if fare:
+        ids = {h["id"] for h in fare}
+        hits = fare + [h for h in hits if h["id"] not in ids]
+    return hits
+
+
+_FARE = re.compile(r"요금|얼마|무료|유료|공짜|돈\s*(내|받|드)|비용|운임")
+
+
+def _bus_fare_hits(question: str) -> list[dict]:
+    """통학버스 요금을 물으면 '통학버스 … (무료)'가 적힌 가장 최근 학교 안내 조각을 근거 맨 앞에 넣는다.
+
+    12/08: '통학버스 요금은 얼마야?'에 학과 공지의 시내버스(70번) 요금(교통카드 800원)으로 답했다.
+    통학버스 시간표 페이지에는 요금이 없고, 무료라는 말은 모집요강·교통편안내에만 있다(검색 9위 이하).
+    """
+    c = question.replace(" ", "")
+    if not (any(w in c for w in ("통학버스", "셔틀", "스쿨버스")) and _FARE.search(question)):
+        return []
+    with db.connect() as con:
+        r = con.execute("SELECT chunk_id, title, content, source_url, menu_path, collected_at, category FROM chunk "
+                        "WHERE instr(content, '통학버스') AND instr(content, '(무료)') ORDER BY posted_at DESC LIMIT 1").fetchone()
+    if not r:
+        return []
+    return [{"id": r["chunk_id"], "score": 1.0, "document": r["content"],
+             "meta": {"title": r["title"], "category": r["category"], "campus": "공통", "source_url": r["source_url"],
+                      "menu_path": r["menu_path"] or "", "collected_at": r["collected_at"]}}]
 
 
 _CONTACT_Q = re.compile(r"전화|연락처|문의처|문의\s*번호|어디(로|에)\s*문의")
@@ -686,6 +713,27 @@ def _contact_line(text: str, words: list[str]) -> bool:
 
 
 def _with_contact_chunk(question: str, hits: list[dict]) -> list[dict]:
+    """연락처 질문: 그 일의 번호가 적힌 근거를 맨 앞에 두고, 다른 번호만 적힌 근거는 근거 자리에서 뺀다."""
+    out = _contact_first(question, hits)
+    if out is hits or not _CONTACT_Q.search(question):
+        return out
+    words = _contact_words(question)
+    if not (out and _contact_line(out[0]["document"], words)):
+        return out
+    # 12/08 A25: 그 일의 번호(043-740-1053) 조각을 맨 앞에 넣어도, 같이 들어간 리플릿 조각의 '대표번호 043-740-1114'로 답했다.
+    # A40도 같은 모양(옛 공지 '다른 문의 … 5822'). 그 일과 상관없는 번호만 있는 조각은 근거 자리에서 뒤로 보낸다
+    k = config.CONTEXT_K
+    keep = [h for h in out if _contact_line(h["document"], words) or not _PHONE.search(h["document"])]
+    rest = [h for h in out if h not in keep]
+    return keep[:k] + rest + keep[k:]
+
+
+def _contact_words(question: str) -> list[str]:
+    return [w for w in {_JOSA.sub("", t) for t in re.findall(r"[가-힣A-Za-z]{2,}", question)}
+            if len(w) >= 2 and w not in _CONTACT_WORDS and w not in _CHAT_WORDS and w not in clarifier.FILLER]
+
+
+def _contact_first(question: str, hits: list[dict]) -> list[dict]:
     """연락처를 묻는데 근거 자리에 그 일의 전화번호가 없으면, 검색된 공지의 다른 조각 중 그 번호가 적힌 것을 넣는다.
 
     12/08: '조기졸업 신청 문의 전화번호'에 조기졸업 공고의 첨부(신청서) 조각만 근거로 가서,
@@ -693,11 +741,15 @@ def _with_contact_chunk(question: str, hits: list[dict]) -> list[dict]:
     """
     if not hits or not _CONTACT_Q.search(question):
         return hits
-    words = [w for w in {_JOSA.sub("", t) for t in re.findall(r"[가-힣A-Za-z]{2,}", question)}
-             if len(w) >= 2 and w not in _CONTACT_WORDS and w not in _CHAT_WORDS and w not in clarifier.FILLER]
+    words = _contact_words(question)
     k = config.CONTEXT_K
-    if not words or any(_contact_line(h["document"], words) for h in hits[:k]):
+    if not words:
         return hits
+    good = [h for h in hits[:k] if _contact_line(h["document"], words)]
+    if good:
+        # 12/08: '아산캠퍼스 생활관 신청 문의 전화번호'에 1위인 2025 하계 공지('다른 문의 … 041-536-5822')로 답했다.
+        # 2·3위 동계 공지에는 '생활관 (☎ 041-536-5823)'처럼 그 일 바로 뒤에 번호가 있었다 → 그런 근거를 앞으로
+        return good + [h for h in hits[:k] if h not in good] + hits[k:]
     ids = {h["id"] for h in hits}
     for pos, h in enumerate(hits[:config.TOP_K]):
         url = h["meta"].get("source_url")
@@ -708,7 +760,8 @@ def _with_contact_chunk(question: str, hits: list[dict]) -> list[dict]:
         sib = next((r for r in rows if r["chunk_id"] not in ids and _contact_line(r["content"], words)), None)
         if sib:
             new = {**h, "id": sib["chunk_id"], "document": sib["content"], "meta": {**h["meta"], "title": sib["title"]}}
-            at = min(pos, k - 1)
+            # 그 일의 번호가 적힌 조각이 첫 근거가 되게 한다 (12/08 A40: 2위 공지의 번호 조각을 2위에 넣었더니 1위 옛 공지 번호로 답함)
+            at = 0 if not _contact_line(hits[0]["document"], words) else min(pos, k - 1)
             return hits[:at] + [new] + [x for x in hits[at:] if x["id"] != sib["chunk_id"]]
     return hits
 
@@ -797,6 +850,11 @@ def _calendar_answer(question: str, hits: list[dict], now: datetime) -> tuple[st
 _REFUND = re.compile(r"^\[학사일정\] 등록금 환불 (\d)/(\d)선: (\d{4})\.(\d{2})\.(\d{2})")
 
 
+# '반 돌려받'의 '반'만 고른다 ('반환'의 '반'은 아님)
+_REFUND_RATIO = [(re.compile(r"반(?=돌려|만|을|이|정도|환불)|절반|1/2|2분의1|50%"), "2분의 1"),
+                 (re.compile(r"2/3|3분의2"), "3분의 2"), (re.compile(r"5/6|6분의5"), "6분의 5")]
+
+
 def _refund_answer(question: str, now: datetime) -> tuple[str, list[dict]] | None:
     """'지금 자퇴하면 등록금 얼마나 돌려받아요?' → 학사일정의 환불선(5/6, 2/3, 1/2) 중 오늘에 해당하는 것.
 
@@ -807,8 +865,6 @@ def _refund_answer(question: str, now: datetime) -> tuple[str, list[dict]] | Non
         return None
     if not (("등록금" in c or "학비" in c) and any(w in c for w in ("환불", "돌려받", "반환"))):
         return None
-    if not any(w in c for w in ("지금", "오늘", "자퇴하면", "휴학하면", "그만두면")) or re.search(r"\d/\d|마지막|반돌려", c):
-        return None
     with db.connect() as con:
         rows = con.execute("SELECT title, content, source_url, menu_path, collected_at, category, chunk_id FROM chunk "
                            "WHERE title LIKE '학사일정: 등록금 환불%'").fetchall()
@@ -817,8 +873,23 @@ def _refund_answer(question: str, now: datetime) -> tuple[str, list[dict]] | Non
     sem = [x for x in lines if abs((datetime.strptime(x[0], "%Y-%m-%d") - now.replace(tzinfo=None)).days) <= 100]
     if not sem:
         return None
-    nxt = next((x for x in sem if x[0] >= today), None)
     ko = lambda d: f"{int(d[5:7])}월 {int(d[8:10])}일"
+    ratio = next((r for pat, r in _REFUND_RATIO if pat.search(c)), None)
+    if ratio:
+        # 12/08: '등록금 반 돌려받을 수 있는 마지막 날 언제야'가 일반 경로로 가서 등록안내 페이지를 보고 '2월 18일'이라 답했다.
+        # 비율을 콕 집어 물으면 학사일정의 그 환불선 날짜를 그대로 답한다
+        x = next((x for x in sem if x[1] == ratio), None)
+        if not x:
+            return None
+        text = f"등록금의 {ratio}을 돌려받을 수 있는 마지막 날은 {ko(x[0])}입니다."
+        text += "\n· 장학금을 받았으면 금액이 달라질 수 있으니 학생처에 확인해 주세요."
+        r = x[2]
+        return text, [{"id": r["chunk_id"], "score": 1.0, "document": r["content"],
+                       "meta": {"title": r["title"], "category": r["category"], "campus": "공통", "source_url": r["source_url"],
+                                "menu_path": r["menu_path"] or "", "collected_at": r["collected_at"]}}]
+    if not any(w in c for w in ("지금", "오늘", "자퇴하면", "휴학하면", "그만두면")) or re.search(r"\d/\d|마지막", c):
+        return None
+    nxt = next((x for x in sem if x[0] >= today), None)
     if nxt:
         text = f"오늘 기준으로 자퇴하면 등록금의 {nxt[1]}을 돌려받을 수 있습니다 ({ko(nxt[0])}까지)."
         after = [x for x in sem if x[0] > nxt[0]]
@@ -908,9 +979,45 @@ def _cited(question: str, answer: str, used: list[dict]) -> list[dict]:
     return [h for h, c in zip(used, counts) if c >= 3 or c >= best / 2]
 
 
+# 말끝(열려·진행돼·걸린·제외되는·확인하나)과 묻는 말(얼마·무엇인가)은 명사가 아니라 고르지 않는다
+_REL_TIME = {"내년", "올해", "작년", "이번", "다음", "지난", "금년", "이번주", "다음주", "다음달", "이번달", "오늘", "내일", "어제"}
+_VERBISH = re.compile(r"[아어지야요줘함까냐니게고데서면며려돼된린는나]$|인가$|^(얼마|무엇|언제|어디|누구|몇|뭐)")
+_FOREIGN = re.compile(r"TOPIK|토픽|TOEFL|IELTS|유학생|외국인")
+
+
+def _topic_missing(question: str, contexts: list[str], scores: list[float] | None = None) -> str | None:
+    """질문의 드문 명사(자료 60조각 이하에 나오는 말)가 근거 3개 어디에도 없으면 그 낱말을 돌려준다.
+    단, 그 낱말이 어떤 자료의 제목에 있거나(주제어), 근거가 모두 기준 점수(MIN_SCORE) 아래일 때만.
+    (검색 측정·재학생 질문 299개 중 정답이 근거에 있는데 막힌 것: 조건 없이 11개('첫차', '시상금' 등) → 이 조건으로 0개)
+
+    12/08: '학생증 잃어버렸는데 재발급 어디서 함?'에 졸업장 분실 Q&A·증명서 FAQ를 보고 'e증명서 발급 메뉴에서 재발급'을 지어냈고,
+    '학교에서 프린트 어디서 뽑아?'에 성적증명서 인쇄 Q&A로 답했다. 근거에 '학생증'·'프린트'가 한 번도 없었다.
+    """
+    if scores and max(scores) >= 0.8:
+        return None      # 학사일정·규정 페이지처럼 확실히 맞는 근거(0.9)가 있으면 말이 달라도 막지 않는다 ('졸업식' ↔ '학위수여식')
+    joined = re.sub(r"\s", "", " ".join(contexts))
+    for t in clarifier._tokens(question):
+        w = _JOSA.sub("", t)
+        if len(w) < 2 or w in clarifier.FILLER or w in _CHAT_WORDS or w in _CONTACT_WORDS or w in _WHEN or w in _REL_TIME \
+                or _ENDING.search(w) or _VERBISH.search(w) or re.search(r"\d", w) or w in joined:
+            continue
+        with db.connect() as con:
+            n = con.execute("SELECT count(*) FROM chunk WHERE instr(content, ?)", (w,)).fetchone()[0]
+            titled = n and con.execute("SELECT 1 FROM chunk WHERE instr(title, ?) LIMIT 1", (w,)).fetchone()
+        weak = bool(scores) and max(scores) < config.MIN_SCORE
+        if 1 <= n <= 60 and (titled or weak):
+            return w
+    return None
+
+
 def _llm_checked(question: str, contexts: list[str], used: list[dict], now: datetime) -> str:
     """sLLM 답 + 근거에 없는 값이면 근거없음 + 지난 자료면 연도 표시."""
+    if _topic_missing(question, contexts, [h.get("score", 1.0) for h in used]):
+        return NOT_FOUND_ANSWER
     text = llm.answer(question, contexts, _now_text(now))
+    if text and not llm.is_not_found(text) and _FOREIGN.search(text) and not _FOREIGN.search(question):
+        # 12/08: '성적장학금 받으려면 평점 몇 점?'에 외국인 유학생 성적장학금 조건(평점 3.5, TOPIK 4급)으로 답했다
+        return NOT_FOUND_ANSWER
     if text and not llm.is_not_found(text):
         text = _keep_grounded(text, contexts)
         text = _stale_note(question, text, used, now) if text else NOT_FOUND_ANSWER

@@ -93,7 +93,7 @@
 {"id": "N13", "kind": "answer", "domain": "학사", "style": "구어체", "campus": "영동", "q": "군휴학 하려면 뭐 준비해야 됨?", "gold": ["Q&A: 군휴학 신청"], "expect": ["입영통지서"], "note": "2026-11-18 FAQ·Q&A 수집으로 자료에 답이 생겨 none에서 answer로 옮김 (id는 유지)"}
 {"id": "N14", "kind": "none", "domain": "행사", "style": "구어체", "campus": "아산", "q": "축제 연예인 라인업 나왔어?", "gold": null, "expect": null}
 {"id": "N15", "kind": "none", "domain": "시설", "style": "정식", "campus": "영동", "q": "보건실은 어느 건물에 있어?", "gold": null, "expect": null}
-{"id": "N16", "kind": "none", "domain": "통학버스", "style": "정식", "campus": "아산", "q": "통학버스 요금은 얼마야?", "gold": null, "expect": null}
+{"id": "N16", "kind": "answer", "domain": "통학버스", "style": "정식", "campus": "아산", "q": "통학버스 요금은 얼마야?", "gold": ["시내통학버스 (무료)"], "expect": ["무료"], "note": "2026-12-08 자료 확인: 2027 수시모집요강·교통편안내에 '시내통학버스 (무료)'가 있어 none에서 answer로 옮김 (id는 유지)"}
 {"id": "N17", "kind": "none", "domain": "취업", "style": "정식", "campus": "아산", "q": "토익 응시료 지원 받을 수 있어?", "gold": null, "expect": null}
 {"id": "N18", "kind": "none", "domain": "시설", "style": "구어체", "campus": "아산", "q": "학교에서 프린트 어디서 뽑아?", "gold": null, "expect": null}
 {"id": "N19", "kind": "none", "domain": "생활", "style": "정식", "campus": "영동", "q": "분실물 센터가 어디야?", "gold": null, "expect": null}

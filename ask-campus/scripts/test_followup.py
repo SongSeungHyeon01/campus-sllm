@@ -152,3 +152,18 @@ def test_contact_line_needs_phone_right_after_topic():
     assert _contact_line("7. 문의사항 : 가. 일반복수전공, 다전공, 부전공 및 조기졸업 : 043-740-1053", ["조기졸업"])
     # 주제 낱말과 대표번호가 멀리 떨어져 있으면 그 일의 번호로 보지 않는다
     assert not _contact_line("조기졸업 신청후평균성적이 4.1이 넘지 않으면 자동탈락됩니다\n대표번호\n043-740-1114", ["조기졸업"])
+
+
+def test_refund_ratio_question_answers_that_line():
+    # 12/08 A17: '반 돌려받을 마지막 날'은 학사일정의 1/2선 날짜로 답한다. '반환'의 '반'은 비율이 아니다
+    from src.server.rag import _REFUND_RATIO
+    pick = lambda q: next((r for p, r in _REFUND_RATIO if p.search(q.replace(" ", ""))), None)
+    assert pick("등록금 반 돌려받을 수 있는 마지막 날 언제야") == "2분의 1"
+    assert pick("등록금 2/3 환불 언제까지") == "3분의 2"
+    assert pick("등록금 반환 언제 해줘") is None
+
+
+def test_foreign_only_terms_detected():
+    from src.server.rag import _FOREIGN
+    assert _FOREIGN.search("평균평점 3.5 이상 (TOPIK 4급 이상)")
+    assert not _FOREIGN.search("성적장학금 받으려면 평점 몇 점 넘어야 해?")
