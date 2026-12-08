@@ -634,7 +634,65 @@ _CHAT_WORDS = set("아직 맞지 맞아 맞나요 받아 받나 받나요 쉬는
 _TWO_Q = re.compile(r"(언제|얼마|몇\s*\S*|어디|누구)(이고|고|이랑|랑|하고)\s+")
 
 
+# 학생이 쓰는 말 → 학교 자료에 적힌 이름. 맞으면 그 이름을 붙여서 찾는다
+# 12/08: '동생이랑 같은 학교 다니면 받는 장학금 있어?'에 '한 가정 두 학생 장학금' 공지가 15위(0.575)라 근거에 못 들어갔다
+_SCHOOL_TERMS = [
+    (re.compile(r"(동생|형제|자매|남매|누나|언니|오빠|친형).{0,12}(같은\s*학교|같이\s*다니|함께\s*다니|둘\s*다|같이\s*재학|같은\s*대학)"),
+     "한 가정 두 학생 장학금"),
+]
+
+
+def _with_school_term(question: str) -> str | None:
+    terms = [t for pat, t in _SCHOOL_TERMS if pat.search(question) and t not in question]
+    return f"{question} ({', '.join(terms)})" if terms else None
+
+
 def _search_hits(question: str, qvec: list[float], where: dict | None) -> list[dict]:
+    """검색 + 학교 용어 붙이기 + 연락처 질문이면 같은 공지의 전화번호 조각 넣기."""
+    expanded = _with_school_term(question)
+    if expanded:
+        question, qvec = expanded, index.embed([expanded])[0]
+    return _with_contact_chunk(question, _search_hits_base(question, qvec, where))
+
+
+_CONTACT_Q = re.compile(r"전화|연락처|문의처|문의\s*번호|어디(로|에)\s*문의")
+_CONTACT_WORDS = {"전화", "전화번호", "번호", "연락처", "문의", "문의처", "신청", "알려줘", "알려", "어디", "어디로", "어디에", "주세요"}
+
+
+def _contact_line(text: str, words: list[str]) -> bool:
+    """질문 낱말 바로 뒤(같은 줄 15자 안)에 전화번호가 있나. '조기졸업 : 043-740-1053'"""
+    return any(re.search(re.escape(w) + r"[^\n]{0,15}?" + _PHONE.pattern, text) for w in words)
+
+
+def _with_contact_chunk(question: str, hits: list[dict]) -> list[dict]:
+    """연락처를 묻는데 근거 자리에 그 일의 전화번호가 없으면, 검색된 공지의 다른 조각 중 그 번호가 적힌 것을 넣는다.
+
+    12/08: '조기졸업 신청 문의 전화번호'에 조기졸업 공고의 첨부(신청서) 조각만 근거로 가서,
+    본문 '문의사항: … 조기졸업 : 043-740-1053' 대신 대표번호(1114)로 답했다. 본문 조각은 16위였다.
+    """
+    if not hits or not _CONTACT_Q.search(question):
+        return hits
+    words = [w for w in {_JOSA.sub("", t) for t in re.findall(r"[가-힣A-Za-z]{2,}", question)}
+             if len(w) >= 2 and w not in _CONTACT_WORDS and w not in _CHAT_WORDS and w not in clarifier.FILLER]
+    k = config.CONTEXT_K
+    if not words or any(_contact_line(h["document"], words) for h in hits[:k]):
+        return hits
+    ids = {h["id"] for h in hits}
+    for pos, h in enumerate(hits[:config.TOP_K]):
+        url = h["meta"].get("source_url")
+        if not url:
+            continue
+        with db.connect() as con:
+            rows = con.execute("SELECT chunk_id, title, content FROM chunk WHERE source_url = ? ORDER BY rowid", (url,)).fetchall()
+        sib = next((r for r in rows if r["chunk_id"] not in ids and _contact_line(r["content"], words)), None)
+        if sib:
+            new = {**h, "id": sib["chunk_id"], "document": sib["content"], "meta": {**h["meta"], "title": sib["title"]}}
+            at = min(pos, k - 1)
+            return hits[:at] + [new] + [x for x in hits[at:] if x["id"] != sib["chunk_id"]]
+    return hits
+
+
+def _search_hits_base(question: str, qvec: list[float], where: dict | None) -> list[dict]:
     """검색. 질문 두 개를 한 문장에 물으면 나눠서 찾고, 아무것도 안 걸리면 말투를 뺀 핵심어로 한 번 더 찾는다.
 
     11/21 페르소나 평가

@@ -5,6 +5,7 @@
 """
 import hashlib
 import re
+from datetime import date
 
 from . import attachments
 from .fetch import BASE_URL, Fetcher
@@ -17,6 +18,10 @@ NOTICE_BOARDS = [
     ("/u1/community/common.do", "일반공지", "홈 > 커뮤니티 > 공지사항 > 일반공지"),
     ("/u1/community/scholarship.do", "학사정보", "홈 > 커뮤니티 > 공지사항 > 장학공지"),
 ]
+# 12/08: 장학공지는 1년 단위 사업이 많은데 최근 60건(약 4개월)만 모아서, 3월 공지 '2026년도 다문화, 탈북학생 멘토링 장학금'
+# (시간당 14,000원/18,000원)이 자료에서 빠졌다. 이 게시판은 학년도 시작(3/1)까지 거슬러 읽는다
+YEAR_BOARDS = {"/u1/community/scholarship.do"}
+MAX_PAGES = 30
 BUS_PAGES = [
     ("/u1/life/bus01.do", "영동", "영동캠퍼스 통학버스 (학기 중)", "홈 > 대학생활 > 통학버스 > 영동캠퍼스"),
     ("/u1/life/bus01-01.do", "영동", "영동캠퍼스 통학버스 (주말·공휴일·방학)", "홈 > 대학생활 > 통학버스 > 영동캠퍼스 > 주말,공휴일,방학"),
@@ -45,10 +50,14 @@ def _iso(date_text: str) -> str | None:
 def notices(f: Fetcher, pages: int = 2) -> list[Chunk]:
     """게시판 목록에서 최근 글을 골라 본문을 청크로 만든다."""
     out = []
+    year_start = academic_year_start()
     for path, category, menu in NOTICE_BOARDS:
         seen = set()
-        for page in range(pages):
+        page = 0
+        while page < (MAX_PAGES if path in YEAR_BOARDS else pages):
             listing = cms_content(f.get(f"{path}?mode=list&article.offset={page * 10}&articleLimit=10"))
+            page += 1
+            new_dates = []
             for a in listing.select("table tbody tr .b-title-box a[data-article-no]"):
                 no = a["data-article-no"]
                 if no in seen:          # 상단 고정 공지는 페이지마다 다시 나옴
@@ -69,7 +78,17 @@ def notices(f: Fetcher, pages: int = 2) -> list[Chunk]:
                 for i, text in enumerate(pack(header, lines or [title])):
                     out.append(Chunk(_id(url, i), category, title, text, url, now_kst(), meta))
                 out += attachments.chunks(f, view, url, header, title, category, meta, _id)
+                new_dates.append(posted or "")
+            # 학년도 게시판: 기본 쪽 수를 넘긴 뒤에는, 이 쪽의 새 글이 모두 학년도 시작 전이면 멈춘다
+            if path in YEAR_BOARDS and page >= pages and (not new_dates or max(new_dates) < year_start):
+                break
     return out
+
+
+def academic_year_start(today: date | None = None) -> str:
+    """지금 학년도의 시작일 (3/1). 1~2월은 지난해 3/1."""
+    t = today or date.today()
+    return f"{t.year if t.month >= 3 else t.year - 1}-03-01"
 
 
 def calendar(f: Fetcher) -> list[Chunk]:
