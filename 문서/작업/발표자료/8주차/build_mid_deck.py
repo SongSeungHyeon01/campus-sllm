@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT / "DB모델링_작업"))
 from build_db_doc import INK, LINE, MUTED, MX, NAVY, SH, SW, TINT, WHITE, badge, box, new, rgb, table, text, title  # noqa: E402
 
 FIG = ROOT / "문서" / "그림" / "진행보고서"
-OUT_PPTX = ROOT / "문서" / "보고서" / "진행보고서" / "중간현황_발표자료.pptx"
-OUT_MD = ROOT / "문서" / "보고서" / "진행보고서" / "중간현황_발표대본.md"
+OUT_PPTX = ROOT / "문서" / "보고서" / "진행보고서" / "진행보고서_2차_발표자료.pptx"
+OUT_MD = ROOT / "문서" / "보고서" / "진행보고서" / "진행보고서_2차_발표대본.md"
 
 GREEN, BLUE, CORAL, GRAY = rgb("2E7D5B"), rgb("2A6F97"), rgb("C8553D"), rgb("8A929E")
 I = Inches
@@ -312,7 +312,7 @@ def main():
 
     total = sum(x[2] for x in SLIDES)
     lines = ["# 물어봐 캠퍼스 중간 현황 발표 대본", "",
-             f"- 발표 자료: 중간현황_발표자료.pptx ({len(SLIDES)}장)", "- 기준: 진행보고서_2차 (2026-11-03)",
+             f"- 발표 자료: 진행보고서_2차_발표자료.pptx ({len(SLIDES)}장)", "- 기준: 진행보고서_2차 (2026-11-03)",
              f"- 예상 시간: 약 {total // 60}분 {total % 60}초", "- 같은 내용이 슬라이드 발표자 노트에도 들어 있습니다.", "", "---", ""]
     for i, (_, name, sec, script) in enumerate(SLIDES, 1):
         lines += [f"## {i}. {name} (약 {sec}초)", "", script, ""]
